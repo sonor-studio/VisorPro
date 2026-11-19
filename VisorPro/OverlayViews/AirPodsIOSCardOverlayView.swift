@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import Combine
+import AVFoundation
 
 // MARK: - Supported AirPods Models with Dedicated 3D Animation Sets
 enum AirPodsModel: Int, CaseIterable, Identifiable {
@@ -26,16 +27,41 @@ enum AirPodsModel: Int, CaseIterable, Identifiable {
         }
     }
     
-    var assetPrefix: String {
+    var systemPID: String {
         switch self {
-        case .pro3: return "AirPodsPro3_Rot"
-        case .pro2: return "AirPodsPro2_Rot"
-        case .pro1: return "AirPodsPro1_Rot"
-        case .gen4: return "AirPods4_Rot"
-        case .gen3: return "AirPods3_Rot"
-        case .gen1_2: return "AirPods1_Rot"
-        case .max: return "AirPodsMax_Rot"
+        case .pro3: return "8231"
+        case .pro2: return "8212"
+        case .pro1: return "8206"
+        case .gen4: return "8217"
+        case .gen3: return "8211"
+        case .gen1_2: return "8207"
+        case .max: return "8209"
         }
+    }
+    
+    var budsVideoURL: URL? {
+        let pid = systemPID
+        let sysPath = "/System/Library/CoreServices/BluetoothUIService.app/Contents/Resources/Banner-PID-\(pid)-mov/Banner-PID-\(pid)-Loop.mov"
+        if FileManager.default.fileExists(atPath: sysPath) {
+            return URL(fileURLWithPath: sysPath)
+        }
+        if let bundleURL = Bundle.main.url(forResource: "Banner-PID-\(pid)-Loop", withExtension: "mov", subdirectory: "AirPodsVideos") {
+            return bundleURL
+        }
+        return Bundle.main.url(forResource: "Banner-PID-\(pid)-Loop", withExtension: "mov")
+    }
+    
+    var caseVideoURL: URL? {
+        if self == .max { return nil }
+        let pid = systemPID
+        let sysPath = "/System/Library/CoreServices/BluetoothUIService.app/Contents/Resources/Banner-PID-\(pid)-Case-mov/Banner-PID-\(pid)-Case-Loop.mov"
+        if FileManager.default.fileExists(atPath: sysPath) {
+            return URL(fileURLWithPath: sysPath)
+        }
+        if let bundleURL = Bundle.main.url(forResource: "Banner-PID-\(pid)-Case-Loop", withExtension: "mov", subdirectory: "AirPodsVideos") {
+            return bundleURL
+        }
+        return Bundle.main.url(forResource: "Banner-PID-\(pid)-Case-Loop", withExtension: "mov")
     }
     
     var splitPrefix: String {
@@ -309,7 +335,7 @@ struct AirPodsIOSCardOverlayView: View {
         VStack(spacing: 12) {
             if isAirPodsMax {
                 // AirPods Max 360-degree Rotating Animation (Standalone Headphones)
-                AirPodsUnifiedRotatingSequenceView(prefix: activeModel.assetPrefix)
+                AirPodsVideoPlayerView(url: activeModel.budsVideoURL)
                     .frame(width: 120, height: 96)
                 
                 // Single Centered Gauge for AirPods Max
@@ -322,10 +348,15 @@ struct AirPodsIOSCardOverlayView: View {
                 }
                 .frame(width: 120)
             } else {
-                // Earbuds + Case in 3D Unison (Prominent, High-Res, Perfectly Balanced)
-                AirPodsUnifiedRotatingSequenceView(prefix: activeModel.assetPrefix)
-                    .frame(width: 266, height: 96)
-                    .clipped()
+                // Earbuds + Case in 3D Unison (Dual Native Hardware-Accelerated Video Loops)
+                HStack(spacing: 14) {
+                    AirPodsVideoPlayerView(url: activeModel.budsVideoURL)
+                        .frame(width: 124, height: 96)
+                    
+                    AirPodsVideoPlayerView(url: activeModel.caseVideoURL)
+                        .frame(width: 128, height: 96)
+                }
+                .frame(width: 266, height: 96)
                 
                 // Dual Ring Gauges: Mathematically centered under earbuds (left center: 62.0pt) and case (right center: 202.0pt)
                 HStack(spacing: 14) {
@@ -462,49 +493,125 @@ struct AirPodsIOSCardOverlayView: View {
     }
 }
 
-// MARK: - Native SwiftUI 360° Rotating Sequence View (Ultra-Smooth 30 FPS Loop)
-struct AirPodsUnifiedRotatingSequenceView: View {
-    let prefix: String
-    @State private var currentFrame: Int = 0
-    private let totalFrames: Int = 180
+// MARK: - Hardware-Accelerated Looping Video Player (HEVC with Alpha)
+struct AirPodsVideoPlayerView: NSViewRepresentable {
+    let url: URL?
     
-    // Cache arrays of frame image names to eliminate string allocations in the 30 FPS timer loop
-    private static var namesCache: [String: [String]] = [:]
-    private static func cachedNames(for prefix: String) -> [String] {
-        if let existing = namesCache[prefix] { return existing }
-        let names = (0..<180).map { String(format: "%@_%03d", prefix, $0) }
-        namesCache[prefix] = names
-        return names
+    func makeNSView(context: Context) -> LoopingVideoPlayerNSView {
+        let view = LoopingVideoPlayerNSView()
+        if let url = url {
+            view.loadVideo(url: url)
+        }
+        return view
     }
     
-    var body: some View {
-        let frameNames = Self.cachedNames(for: prefix)
-        Image(frameNames[currentFrame])
-            .resizable()
-            .scaledToFit()
-            .id(prefix)
-            .onReceive(Timer.publish(every: 0.0333, on: .main, in: .common).autoconnect()) { _ in
-                currentFrame = (currentFrame + 1) % totalFrames
-            }
+    func updateNSView(_ nsView: LoopingVideoPlayerNSView, context: Context) {
+        if let url = url, nsView.currentURL != url {
+            nsView.loadVideo(url: url)
+        }
+    }
+    
+    static func dismantleNSView(_ nsView: LoopingVideoPlayerNSView, coordinator: ()) {
+        nsView.cleanup()
+    }
+}
+
+final class LoopingVideoPlayerNSView: NSView {
+    private var queuePlayer: AVQueuePlayer?
+    private var playerLooper: AVPlayerLooper?
+    private let playerLayer = AVPlayerLayer()
+    private(set) var currentURL: URL?
+    
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        setupLayer()
+    }
+    
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        setupLayer()
+    }
+    
+    private func setupLayer() {
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.clear.cgColor
+        
+        playerLayer.backgroundColor = NSColor.clear.cgColor
+        playerLayer.videoGravity = .resizeAspect
+        layer?.addSublayer(playerLayer)
+    }
+    
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        playerLayer.frame = bounds
+        CATransaction.commit()
+    }
+    
+    func loadVideo(url: URL) {
+        guard currentURL != url else { return }
+        cleanup()
+        currentURL = url
+        
+        let asset = AVURLAsset(url: url)
+        let playerItem = AVPlayerItem(asset: asset)
+        let player = AVQueuePlayer(playerItem: playerItem)
+        player.isMuted = true
+        player.actionAtItemEnd = .none
+        
+        playerLooper = AVPlayerLooper(player: player, templateItem: playerItem)
+        playerLayer.player = player
+        queuePlayer = player
+        
+        player.play()
+    }
+    
+    func cleanup() {
+        queuePlayer?.pause()
+        queuePlayer?.removeAllItems()
+        playerLooper?.disableLooping()
+        playerLooper = nil
+        playerLayer.player = nil
+        queuePlayer = nil
+        currentURL = nil
+    }
+    
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil {
+            cleanup()
+        }
+    }
+    
+    deinit {
+        cleanup()
     }
 }
 
 // Backwards-compatible aliases
+struct AirPodsUnifiedRotatingSequenceView: View {
+    let prefix: String
+    var body: some View {
+        AirPodsVideoPlayerView(url: AirPodsModel.pro2.budsVideoURL)
+    }
+}
+
 struct AirPodsRotatingSequenceView: View {
     var body: some View {
-        AirPodsUnifiedRotatingSequenceView(prefix: "AirPodsPro2_Rot")
+        AirPodsVideoPlayerView(url: AirPodsModel.pro2.budsVideoURL)
     }
 }
 
 struct AirPodsMaxRotatingSequenceView: View {
     var body: some View {
-        AirPodsUnifiedRotatingSequenceView(prefix: "AirPodsMax_Rot")
+        AirPodsVideoPlayerView(url: AirPodsModel.max.budsVideoURL)
     }
 }
 
 struct AirPods1RotatingSequenceView: View {
     var body: some View {
-        AirPodsUnifiedRotatingSequenceView(prefix: "AirPods1_Rot")
+        AirPodsVideoPlayerView(url: AirPodsModel.gen1_2.budsVideoURL)
     }
 }
 
