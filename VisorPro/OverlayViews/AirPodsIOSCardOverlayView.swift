@@ -35,7 +35,7 @@ enum AirPodsModel: Int, CaseIterable, Identifiable {
         case .gen4: return "8217"
         case .gen3: return "8211"
         case .gen1_2: return "8207"
-        case .max: return "8209"
+        case .max: return "8202"
         }
     }
     
@@ -336,6 +336,7 @@ struct AirPodsIOSCardOverlayView: View {
             if isAirPodsMax {
                 // AirPods Max 360-degree Rotating Animation (Standalone Headphones)
                 AirPodsVideoPlayerView(url: activeModel.budsVideoURL)
+                    .id("max_\(activeModel.id)")
                     .frame(width: 120, height: 96)
                 
                 // Single Centered Gauge for AirPods Max
@@ -351,9 +352,11 @@ struct AirPodsIOSCardOverlayView: View {
                 // Earbuds + Case in 3D Unison (Dual Native Hardware-Accelerated Video Loops)
                 HStack(spacing: 14) {
                     AirPodsVideoPlayerView(url: activeModel.budsVideoURL)
+                        .id("buds_\(activeModel.id)")
                         .frame(width: 124, height: 96)
                     
                     AirPodsVideoPlayerView(url: activeModel.caseVideoURL)
+                        .id("case_\(activeModel.id)")
                         .frame(width: 128, height: 96)
                 }
                 .frame(width: 266, height: 96)
@@ -506,8 +509,12 @@ struct AirPodsVideoPlayerView: NSViewRepresentable {
     }
     
     func updateNSView(_ nsView: LoopingVideoPlayerNSView, context: Context) {
-        if let url = url, nsView.currentURL != url {
-            nsView.loadVideo(url: url)
+        if let url = url {
+            if nsView.currentURL != url {
+                nsView.loadVideo(url: url)
+            }
+        } else {
+            nsView.cleanup()
         }
     }
     
@@ -517,8 +524,8 @@ struct AirPodsVideoPlayerView: NSViewRepresentable {
 }
 
 final class LoopingVideoPlayerNSView: NSView {
-    private var queuePlayer: AVQueuePlayer?
-    private var playerLooper: AVPlayerLooper?
+    private var player: AVPlayer?
+    private var endObserver: NSObjectProtocol?
     private let playerLayer = AVPlayerLayer()
     private(set) var currentURL: URL?
     
@@ -554,26 +561,35 @@ final class LoopingVideoPlayerNSView: NSView {
         cleanup()
         currentURL = url
         
-        let asset = AVURLAsset(url: url)
-        let playerItem = AVPlayerItem(asset: asset)
-        let player = AVQueuePlayer(playerItem: playerItem)
-        player.isMuted = true
-        player.actionAtItemEnd = .none
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
         
-        playerLooper = AVPlayerLooper(player: player, templateItem: playerItem)
-        playerLayer.player = player
-        queuePlayer = player
+        let playerItem = AVPlayerItem(url: url)
+        let newPlayer = AVPlayer(playerItem: playerItem)
+        newPlayer.isMuted = true
+        newPlayer.actionAtItemEnd = .none
         
-        player.play()
+        endObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime,
+            object: playerItem,
+            queue: .main
+        ) { [weak newPlayer] _ in
+            newPlayer?.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+            newPlayer?.play()
+        }
+        
+        playerLayer.player = newPlayer
+        player = newPlayer
+        newPlayer.play()
     }
     
     func cleanup() {
-        queuePlayer?.pause()
-        queuePlayer?.removeAllItems()
-        playerLooper?.disableLooping()
-        playerLooper = nil
+        if let obs = endObserver {
+            NotificationCenter.default.removeObserver(obs)
+            endObserver = nil
+        }
+        player?.pause()
         playerLayer.player = nil
-        queuePlayer = nil
+        player = nil
         currentURL = nil
     }
     
