@@ -3165,7 +3165,7 @@ class MediaKeyManager: ObservableObject {
                         self.pendingClipboardActionTimestamp = Date()
                         self.lastPasteTrigger = Date()
                         let data = self.processClipboardData(for: "paste")
-                        self.triggerClipboardIndicator(text: data.text, action: "paste", app: data.app, folder: data.folder, size: data.size, isMasked: data.isMasked)
+                        self.triggerClipboardIndicator(text: data.text, action: "paste", app: data.app, folder: data.folder, size: data.size, isMasked: data.isMasked, rtfData: data.rtfData, htmlData: data.htmlData, imageData: data.imageData)
                     } else if isCustomCut || isNativeCut {
                         self.pendingClipboardAction = "cut"
                         self.pendingClipboardActionTimestamp = Date()

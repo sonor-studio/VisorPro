@@ -209,7 +209,7 @@ class FocusObserver {
                 colorName = "reduceInterruptionsColor"
             } else if lowerRaw == "itunes u" || lowerRaw == "itunes" || lowerId.contains("itunes") {
                 // Apple's legacy internal template identifier for the School / Education Focus mode
-                let isPolish = Locale.current.languageCode == "pl" || Locale.preferredLanguages.first?.hasPrefix("pl") == true
+                let isPolish = Locale.current.language.languageCode?.identifier == "pl" || Locale.preferredLanguages.first?.hasPrefix("pl") == true
                 name = isPolish ? "Szkoła" : "School"
                 symbol = "graduationcap.fill"
                 colorName = "systemYellowColor"
@@ -702,7 +702,7 @@ class FocusObserver {
                 } else if lowerId.contains("fitness") || lowerId.contains("running") || lowerId.contains("trening") || lowerId.contains("workout") {
                     return (true, "Fitness", "systemOrangeColor", "figure.run", focusDetails)
                 } else if lowerId.contains("itunes") || lowerId.contains("school") || lowerId.contains("szkoła") || lowerId.contains("study") {
-                    let isPolish = Locale.current.languageCode == "pl" || Locale.preferredLanguages.first?.hasPrefix("pl") == true
+                    let isPolish = Locale.current.language.languageCode?.identifier == "pl" || Locale.preferredLanguages.first?.hasPrefix("pl") == true
                     return (true, isPolish ? "Szkoła" : "School", "systemYellowColor", "graduationcap.fill", focusDetails)
                 } else if lowerId.contains("work") || lowerId.contains("praca") {
                     return (true, "Work", "systemTealColor", "briefcase.fill", focusDetails)

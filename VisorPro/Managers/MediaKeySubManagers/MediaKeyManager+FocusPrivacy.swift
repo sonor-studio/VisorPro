@@ -398,7 +398,7 @@ extension MediaKeyManager {
                 } else if l == "running" {
                     rawModeName = "Fitness"
                 } else if l == "itunes u" || l == "itunes" {
-                    let isPolish = Locale.current.languageCode == "pl" || Locale.preferredLanguages.first?.hasPrefix("pl") == true
+                    let isPolish = Locale.current.language.languageCode?.identifier == "pl" || Locale.preferredLanguages.first?.hasPrefix("pl") == true
                     rawModeName = isPolish ? "Szkoła" : "School"
                 } else {
                     rawModeName = bestName

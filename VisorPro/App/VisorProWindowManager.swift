@@ -875,17 +875,32 @@ class VisorProWindowManager: ObservableObject {
             for overlay in active {
                 let windowId = "\(overlay.id)_screen_\(screenIndex)"
                 
+                let isSlider = (overlay.type == .volume || overlay.type == .brightness || overlay.type == .keyboardBrightness)
+                let isSystemStyle = currentStyle == "system"
+                let isClassicStyle = currentStyle == "classic"
+                let isAirPodsIOSCard: Bool = {
+                    guard overlay.type == .airpodsGroupBattery else { return false }
+                    let isSysOrClassic = (isSystemStyle || isClassicStyle)
+                    guard isSysOrClassic else { return false }
+                    let settings = MediaKeyManager.shared.airPodsSettings()
+                    return settings.caseOpenStyle == "iosCard"
+                }()
+                let currentStyleKey = "\(currentStyle)_\(isAirPodsIOSCard)"
+                
                 let panel: NSWindow
                 if let existing = windows[windowId] {
-                    panel = existing
+                    if let overlayPanel = existing as? VisorProOverlayPanel, overlayPanel.createdStyleKey != currentStyleKey {
+                        closePanel(id: windowId, window: existing)
+                        panel = createPanel(for: overlay)
+                        windows[windowId] = panel
+                    } else {
+                        panel = existing
+                    }
                 } else {
                     panel = createPanel(for: overlay)
                     windows[windowId] = panel
                 }
                 
-                let isSlider = (overlay.type == .volume || overlay.type == .brightness || overlay.type == .keyboardBrightness)
-                let isSystemStyle = currentStyle == "system"
-                let isClassicStyle = currentStyle == "classic"
                 let theme = MediaKeyManager.shared.overlayTheme
                 if isSystemStyle && isSlider {
                     panel.appearance = NSAppearance(named: .vibrantDark)
@@ -897,17 +912,10 @@ class VisorProWindowManager: ObservableObject {
                     panel.appearance = nil
                 }
                 
-                let isAirPodsIOSCard: Bool = {
-                    guard overlay.type == .airpodsGroupBattery else { return false }
-                    let isSysOrClassic = (isSystemStyle || isClassicStyle)
-                    guard isSysOrClassic else { return false }
-                    let settings = MediaKeyManager.shared.airPodsSettings()
-                    return settings.caseOpenStyle == "iosCard"
-                }()
-                
                 let pillWidth = effectiveOverlayWidth(for: overlay)
                 let pad = VisorProWindowManager.panelPadding
-                let targetPanelWidth = pillWidth + (pad * 2)
+                let isSystemPill = isSystemStyle && !isAirPodsIOSCard
+                let targetPanelWidth = isSystemPill ? (pillWidth + 10.0) : (pillWidth + (pad * 2))
                 let targetHeight: CGFloat = {
                     if isAirPodsIOSCard { return 282.0 }
                     if isSystemStyle {
@@ -976,7 +984,7 @@ class VisorProWindowManager: ObservableObject {
                 } else if isSystemStyle {
                     let menuBarH = max(24.0, screen.frame.maxY - screen.visibleFrame.maxY)
                     let pillTop = screen.frame.maxY - menuBarH - 11.0
-                    originY = pillTop - (currentHeight - pad)
+                    originY = pillTop - currentHeight + 4.0
                 } else if isClassicStyle {
                     // Apple OS X classic HUD is rigidly positioned: centered horizontally, bottom edge 140 pt from display bottom
                     originY = screen.frame.origin.y + 140.0 - pad
@@ -1022,7 +1030,7 @@ class VisorProWindowManager: ObservableObject {
                         let startOrigin = NSPoint(x: originX, y: screen.frame.origin.y - currentHeight)
                         panel.alphaValue = 0.0
                         panel.setFrame(NSRect(origin: startOrigin, size: CGSize(width: currentWidth, height: currentHeight)), display: true)
-                        panel.orderFront(nil)
+                        panel.orderFrontRegardless()
                         let isSys = (MediaKeyManager.shared.effectiveOverlayStyle == "system")
                         if isSys {
                             panel.makeKey()
@@ -1043,7 +1051,7 @@ class VisorProWindowManager: ObservableObject {
                     } else {
                         panel.alphaValue = 1.0 - (abs(swipeOffset) / 60.0)
                         panel.setFrame(NSRect(origin: targetOrigin, size: CGSize(width: currentWidth, height: currentHeight)), display: true)
-                        panel.orderFront(nil)
+                        panel.orderFrontRegardless()
                         let isSys = (MediaKeyManager.shared.effectiveOverlayStyle == "system")
                         if isSys {
                             panel.makeKey()
@@ -1081,6 +1089,8 @@ class VisorProWindowManager: ObservableObject {
                             }
                         }
                     }
+                    
+                    panel.orderFrontRegardless()
                     
                     if let overlayPanel = panel as? VisorProOverlayPanel {
                         let isSys = overlayPanel.isSystemStyle
@@ -1145,13 +1155,18 @@ class VisorProWindowManager: ObservableObject {
             }
         }
         
+        let isSystemPill = (style == "system") && !(overlay.type == .airpodsGroupBattery && MediaKeyManager.shared.airPodsSettings().caseOpenStyle == "iosCard")
         let pad = VisorProWindowManager.panelPadding
+        let panelW: CGFloat = isSystemPill ? (w + 10.0) : (w + (pad * 2))
+        let panelH: CGFloat = isSystemPill ? (h + 10.0) : (h + (pad * 2))
         let panel = VisorProOverlayPanel(
-            contentRect: NSRect(x: 0, y: 0, width: w + (pad * 2), height: h + (pad * 2)),
+            contentRect: NSRect(x: 0, y: 0, width: panelW, height: panelH),
             styleMask: [.nonactivatingPanel, .borderless],
             backing: .buffered,
             defer: false
         )
+        let isAirPodsIOSCard = (overlay.type == .airpodsGroupBattery && (style == "system" || style == "classic") && MediaKeyManager.shared.airPodsSettings().caseOpenStyle == "iosCard")
+        panel.createdStyleKey = "\(style)_\(isAirPodsIOSCard)"
         panel.overlayId = overlay.id
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
@@ -1196,8 +1211,12 @@ class VisorProWindowManager: ObservableObject {
         hostingView.overlayId = overlay.id
         panel.contentView = hostingView
         
-        panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        panel.level = .screenSaver
+        var behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        if #available(macOS 13.0, *) {
+            behavior.insert(.canJoinAllApplications)
+        }
+        panel.collectionBehavior = behavior
         panel.hidesOnDeactivate = false
         panel.ignoresMouseEvents = false
         
@@ -1226,6 +1245,9 @@ class VisorProWindowManager: ObservableObject {
         let pad = VisorProWindowManager.panelPadding
         let margin = pad * 2
         
+        let isAirPodsIOSCard = overlayKey.contains("airpodsGroupBattery") && MediaKeyManager.shared.airPodsSettings().caseOpenStyle == "iosCard"
+        let isSystemPill = (style == "system") && !isAirPodsIOSCard
+        
         let pillWidth: CGFloat
         let pillHeight: CGFloat
         if isMinimal {
@@ -1234,17 +1256,19 @@ class VisorProWindowManager: ObservableObject {
         } else if style == "classic" {
             pillWidth = 200
             pillHeight = 200
-        } else if style == "system" {
-            pillWidth = max(0, panel.frame.width - margin)
-            pillHeight = max(0, panel.frame.height - margin)
+        } else if isSystemPill {
+            pillWidth = max(0, panel.frame.width - 10.0)
+            pillHeight = max(0, panel.frame.height - 10.0)
         } else {
             pillWidth = max(0, panel.frame.width - margin)
             pillHeight = max(0, panel.frame.height - margin)
         }
         
-        let localX = (panel.frame.width - pillWidth) / 2
+        let localX: CGFloat = isSystemPill ? 5.0 : ((panel.frame.width - pillWidth) / 2)
         let localY: CGFloat
-        if let overlayPanel = panel as? VisorProOverlayWindow {
+        if isSystemPill {
+            localY = 6.0
+        } else if let overlayPanel = panel as? VisorProOverlayWindow {
             switch overlayPanel.anchorMode {
             case .top:
                 localY = panel.frame.height - pad - pillHeight
@@ -1335,11 +1359,12 @@ class VisorProWindowManager: ObservableObject {
             }
             
             let currentHeight = panel.frame.height
-            let baseWindowHeight = pillHeight + (pad * 2)
+            let isSystemPill = (MediaKeyManager.shared.effectiveOverlayStyle == "system") && !overlayId.contains("airpodsGroupBattery")
+            let baseWindowHeight = isSystemPill ? (pillHeight + 10.0) : (pillHeight + (pad * 2))
             let isExpanding = baseWindowHeight > currentHeight
             // Provide 60pt transparent headroom buffer during expansion so the bouncy spring
             // can freely overshoot without exceeding the window canvas and shifting the anchored edge.
-            let overshootBuffer: CGFloat = isExpanding ? 60.0 : 0.0
+            let overshootBuffer: CGFloat = isSystemPill ? 0.0 : (isExpanding ? 60.0 : 0.0)
             let targetWindowHeight = baseWindowHeight + overshootBuffer
             
             if abs(currentHeight - targetWindowHeight) < 1.0 { continue }
@@ -1400,6 +1425,7 @@ class VisorProOverlayPanel: NSPanel {
     var anchorMode: WindowAnchorMode = .center
     var overlayId: String?
     var isBeingClosed: Bool = false
+    var createdStyleKey: String = ""
     
     var stableMaxY: CGFloat?
     var stableMinY: CGFloat?
@@ -1803,7 +1829,15 @@ struct SingleOverlayContainer: View {
     
     var body: some View {
         let currentPos = MediaKeyManager.shared.getOverlayPosition(for: "\(overlay.id)OverlayPosition")
-        let isTop = currentPos.hasPrefix("top") || (mediaKeyManager.effectiveOverlayStyle == "system")
+        let isAirPodsIOSCard: Bool = {
+            guard overlay.type == .airpodsGroupBattery else { return false }
+            let isSysOrClassic = (mediaKeyManager.effectiveOverlayStyle == "system" || mediaKeyManager.effectiveOverlayStyle == "classic")
+            guard isSysOrClassic else { return false }
+            let settings = MediaKeyManager.shared.airPodsSettings()
+            return settings.caseOpenStyle == "iosCard"
+        }()
+        let isSystemPill = (mediaKeyManager.effectiveOverlayStyle == "system") && !isAirPodsIOSCard
+        let isTop = isSystemPill || currentPos.hasPrefix("top")
         let isBottom = currentPos.hasPrefix("bottom")
         let positionAnchor: UnitPoint = isTop ? .top : (isBottom ? .bottom : .center)
         let rotationAnchor: UnitPoint = (animType == "flip") ? .top : positionAnchor
@@ -1830,7 +1864,11 @@ struct SingleOverlayContainer: View {
                 .offset(y: appearOffset)
                 .opacity(appearOpacity)
         }
-        .padding(VisorProWindowManager.panelPadding)
+        .padding(
+            isSystemPill
+            ? EdgeInsets(top: 4, leading: 5, bottom: 6, trailing: 5)
+            : EdgeInsets(top: VisorProWindowManager.panelPadding, leading: VisorProWindowManager.panelPadding, bottom: VisorProWindowManager.panelPadding, trailing: VisorProWindowManager.panelPadding)
+        )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isTop ? .top : (isBottom ? .bottom : .center))
         .onAppear {
             let isSysOrClassic = (MediaKeyManager.shared.effectiveOverlayStyle == "system" || MediaKeyManager.shared.effectiveOverlayStyle == "classic")

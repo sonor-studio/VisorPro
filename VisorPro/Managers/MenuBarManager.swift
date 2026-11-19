@@ -41,6 +41,13 @@ final class MenuBarManager: NSObject, NSMenuDelegate, NSMenuItemValidation {
             button.wantsLayer = true
             button.layer?.masksToBounds = false
             
+            if let window = button.window {
+                window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            }
+            DispatchQueue.main.async { [weak button] in
+                button?.window?.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            }
+            
             // Capsule pill highlight subview placed behind the native button cell drawing
             let pill = MenuBarPillView(frame: button.bounds)
             pill.autoresizingMask = [.width, .height]
@@ -215,13 +222,6 @@ final class MenuBarManager: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
     
     // MARK: - NSMenuDelegate
-    
-    func menuWillOpen(_ menu: NSMenu) {
-        if NSApp.activationPolicy() != .accessory {
-            NSApp.setActivationPolicy(.accessory)
-        }
-        rebuildMenu()
-    }
     
     func menuNeedsUpdate(_ menu: NSMenu) {
         rebuildMenu()
