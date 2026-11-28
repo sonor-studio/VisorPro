@@ -2705,7 +2705,6 @@ class MediaKeyManager: ObservableObject {
     }
     
     func updateMediaInfo(title: String, artist: String, album: String, duration: Double, elapsedTime: Double, isPlaying: Bool, mediaAction: String, bundleId: String, triggerNotification: Bool) {
-        if OverlayStateRelay.shared.isDemoMode { return }
 
         let isVisible = activePeripheralNotifications.contains { $0.id == "media" }
         if isVisible && !self.mediaBundleId.isEmpty && bundleId != "" && self.mediaBundleId != bundleId {

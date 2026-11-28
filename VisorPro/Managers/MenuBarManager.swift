@@ -237,18 +237,6 @@ final class MenuBarManager: NSObject, NSMenuDelegate, NSMenuItemValidation {
         menu.addItem(versionItem)
         
         menu.addItem(NSMenuItem.separator())
-
-        let demoTitle = (OverlayStateRelay.shared.isDemoMode && !OverlayStateRelay.shared.isStylesShowcaseMode) ? "Stop Trailer Demo" : "Run Trailer Demo"
-        let demoItem = NSMenuItem(title: demoTitle, action: #selector(toggleTrailerDemoAction), keyEquivalent: "")
-        demoItem.target = self
-        menu.addItem(demoItem)
-
-        let stylesTitle = OverlayStateRelay.shared.isStylesShowcaseMode ? "Stop 4-Styles Showcase" : "Run 4-Styles Showcase"
-        let stylesItem = NSMenuItem(title: stylesTitle, action: #selector(toggleStylesShowcaseAction), keyEquivalent: "")
-        stylesItem.target = self
-        menu.addItem(stylesItem)
-
-        menu.addItem(NSMenuItem.separator())
         
         // Quick Toggles Submenu
         let quickTogglesItem = NSMenuItem(title: "Quick Toggles", action: nil, keyEquivalent: "")
@@ -352,16 +340,6 @@ final class MenuBarManager: NSObject, NSMenuDelegate, NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(showLastOverlayAction) {
             return MediaKeyManager.shared.canShowLastOverlay
-        }
-        if menuItem.action == #selector(toggleTrailerDemoAction) {
-            let isTimelineRunning = OverlayStateRelay.shared.isDemoMode && !OverlayStateRelay.shared.isStylesShowcaseMode
-            menuItem.title = isTimelineRunning ? "Stop Trailer Demo" : "Run Trailer Demo"
-            return !OverlayStateRelay.shared.isStylesShowcaseMode
-        }
-        if menuItem.action == #selector(toggleStylesShowcaseAction) {
-            let isShowcaseRunning = OverlayStateRelay.shared.isStylesShowcaseMode
-            menuItem.title = isShowcaseRunning ? "Stop 4-Styles Showcase" : "Run 4-Styles Showcase"
-            return !(OverlayStateRelay.shared.isDemoMode && !isShowcaseRunning)
         }
         return true
     }
@@ -471,28 +449,6 @@ final class MenuBarManager: NSObject, NSMenuDelegate, NSMenuItemValidation {
     
     @objc private func openDashboardMenuAction() {
         openDashboardAction?()
-    }
-
-    @objc private func toggleTrailerDemoAction() {
-        Task { @MainActor in
-            let demoManager = TrailerDemoManager.shared
-            if demoManager.isRunning {
-                demoManager.stopDemo()
-            } else {
-                demoManager.startDemo()
-            }
-        }
-    }
-
-    @objc private func toggleStylesShowcaseAction() {
-        Task { @MainActor in
-            let demoManager = TrailerDemoManager.shared
-            if demoManager.isRunning {
-                demoManager.stopDemo()
-            } else {
-                demoManager.startStylesShowcase()
-            }
-        }
     }
     
     @objc private func openWhatsNewMenuAction() {

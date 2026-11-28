@@ -228,7 +228,6 @@ extension MediaKeyManager {
     }
     
     func triggerFocusIndicator(isActive: Bool, modeName: String?, colorName: String = "systemIndigoColor", symbol: String = "moon.fill", isSwitched: Bool = false, details: ActiveFocusDetails? = nil) {
-        if OverlayStateRelay.shared.isDemoMode { return }
         let premiumKey = UserDefaults.standard.string(forKey: "PremiumLicenseKey") ?? ""
         if premiumKey.isEmpty { return }
 
@@ -475,7 +474,6 @@ extension MediaKeyManager {
     }
     
     func triggerMicIndicator(isActive: Bool, deviceName: String = "") {
-        if OverlayStateRelay.shared.isDemoMode { return }
         let premiumKey = UserDefaults.standard.string(forKey: "PremiumLicenseKey") ?? ""
         if premiumKey.isEmpty { return }
 

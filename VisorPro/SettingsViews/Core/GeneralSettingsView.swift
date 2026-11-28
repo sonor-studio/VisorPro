@@ -44,11 +44,6 @@ struct GeneralSettingsView: View {
                         }
                         .padding(.vertical, 8)
                         .padding(.horizontal, 12)
-
-                        Divider()
-                            .padding(.leading, 12)
-
-                        TrailerDemoControlRow()
                     }
                     .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
                     .cornerRadius(10)

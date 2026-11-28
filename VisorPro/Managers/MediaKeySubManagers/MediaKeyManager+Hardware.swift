@@ -5,7 +5,6 @@ import SwiftUI
 extension MediaKeyManager {
     
     func triggerClipboardIndicator(text: String, action: String = "copy", app: String = "", folder: String? = nil, size: String = "", isMasked: Bool = false, rtfData: Data? = nil, htmlData: Data? = nil, imageData: Data? = nil) {
-        if OverlayStateRelay.shared.isDemoMode { return }
         if !enableClipboard { return }
         
         let premiumKey = UserDefaults.standard.string(forKey: "PremiumLicenseKey") ?? ""

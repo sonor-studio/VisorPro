@@ -546,7 +546,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
                         .frame(width: customWidth, height: customHeight, alignment: .center)
                         .allowsHitTesting(allowBaseHitTesting && !isMinimal)
                         .animation(nil, value: isExpanded)
-                        .modifier(ConditionalDrawingGroup(enabled: !allowBaseHitTesting && !isMinimal && !OverlayStateRelay.shared.isStylesShowcaseMode))
+                        .modifier(ConditionalDrawingGroup(enabled: !allowBaseHitTesting && !isMinimal))
                         .opacity(isMinimal ? 0.0 : 1.0)
                         .blur(radius: isMinimal ? 8.0 : 0.0)
                         .scaleEffect(isMinimal ? 0.92 : 1.0)
@@ -555,7 +555,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                         .allowsHitTesting(allowBaseHitTesting)
                         .animation(nil, value: isExpanded)
-                        .modifier(ConditionalDrawingGroup(enabled: !allowBaseHitTesting && !OverlayStateRelay.shared.isStylesShowcaseMode))
+                        .modifier(ConditionalDrawingGroup(enabled: !allowBaseHitTesting))
                 }
                 
                 HStack(spacing: 0) {
