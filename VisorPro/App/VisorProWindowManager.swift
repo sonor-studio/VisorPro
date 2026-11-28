@@ -104,6 +104,11 @@ class VisorProWindowManager: ObservableObject {
         return false
     }
     
+    private func stylesShowcaseScale(for style: String) -> CGFloat {
+        guard OverlayStateRelay.shared.isStylesShowcaseMode else { return 1.0 }
+        return style == "classic" ? 1.20 : 1.55
+    }
+
     private func effectiveOverlayWidth(for overlay: ActiveOverlay) -> CGFloat {
         let style = MediaKeyManager.shared.effectiveOverlayStyle
         if style == "system" {
@@ -612,7 +617,7 @@ class VisorProWindowManager: ObservableObject {
         let active = allActiveOverlays
         
         // Sync Menu Bar Icon transformation for System Style overlays
-        if MediaKeyManager.shared.effectiveOverlayStyle == "system" {
+        if MediaKeyManager.shared.effectiveOverlayStyle == "system" && !OverlayStateRelay.shared.isStylesShowcaseMode {
             let activeSymbol: String? = {
                 guard let topOverlay = active.first else { return nil }
                 switch topOverlay.type {
@@ -885,7 +890,7 @@ class VisorProWindowManager: ObservableObject {
                     let settings = MediaKeyManager.shared.airPodsSettings()
                     return settings.caseOpenStyle == "iosCard"
                 }()
-                let currentStyleKey = "\(currentStyle)_\(isAirPodsIOSCard)"
+                let currentStyleKey = "\(currentStyle)_\(isAirPodsIOSCard)_\(OverlayStateRelay.shared.isStylesShowcaseMode)"
                 
                 let panel: NSWindow
                 if let existing = windows[windowId] {
@@ -914,8 +919,11 @@ class VisorProWindowManager: ObservableObject {
                 
                 let pillWidth = effectiveOverlayWidth(for: overlay)
                 let pad = VisorProWindowManager.panelPadding
-                let isSystemPill = isSystemStyle && !isAirPodsIOSCard
-                let targetPanelWidth = isSystemPill ? (pillWidth + 10.0) : (pillWidth + (pad * 2))
+                let isShowcase = OverlayStateRelay.shared.isStylesShowcaseMode
+                let showcaseScale = stylesShowcaseScale(for: currentStyle)
+                let showcasePad: CGFloat = 64.0
+                let isSystemPill = !isShowcase && isSystemStyle && !isAirPodsIOSCard
+                let targetPanelWidth = isShowcase ? ceil(pillWidth * showcaseScale + showcasePad * 2) : (isSystemPill ? (pillWidth + 10.0) : (pillWidth + (pad * 2)))
                 let targetHeight: CGFloat = {
                     if isAirPodsIOSCard { return 282.0 }
                     if isSystemStyle {
@@ -946,7 +954,9 @@ class VisorProWindowManager: ObservableObject {
                 }()
                 
                 if let overlayPanel = panel as? VisorProOverlayPanel {
-                    if isSystemStyle || overlay.position.hasPrefix("top") {
+                    if isShowcase {
+                        overlayPanel.anchorMode = .center
+                    } else if isSystemStyle || overlay.position.hasPrefix("top") {
                         overlayPanel.anchorMode = .top
                     } else if overlay.position.hasPrefix("bottom") {
                         overlayPanel.anchorMode = .bottom
@@ -956,7 +966,7 @@ class VisorProWindowManager: ObservableObject {
                 }
                 
                 let x: CGFloat
-                if isAirPodsIOSCard {
+                if isShowcase || isAirPodsIOSCard {
                     x = screen.frame.origin.x + (screen.frame.width / 2)
                 } else if isSystemStyle {
                     let centerOnFullScreen = UserDefaults.standard.object(forKey: "centerSystemOverlayOnFullScreen") as? Bool ?? MediaKeyManager.shared.centerSystemOverlayOnFullScreen
@@ -974,12 +984,14 @@ class VisorProWindowManager: ObservableObject {
                 let yCenter = yPos(for: overlay.position, in: screenSize, targetHeight: targetHeight) + screenOrigin.y
                 
                 let currentWidth = targetPanelWidth
-                let currentHeight = panel.frame.height
+                let currentHeight = isShowcase ? ceil(targetHeight * showcaseScale + showcasePad * 2) : panel.frame.height
                 
                 let originX = x - (currentWidth / 2)
                 
                 let originY: CGFloat
-                if isAirPodsIOSCard {
+                if isShowcase {
+                    originY = screen.frame.origin.y + (screen.frame.height / 2) - (currentHeight / 2)
+                } else if isAirPodsIOSCard {
                     originY = screen.visibleFrame.origin.y + 20.0 - pad
                 } else if isSystemStyle {
                     let menuBarH = max(24.0, screen.frame.maxY - screen.visibleFrame.maxY)
@@ -1015,7 +1027,8 @@ class VisorProWindowManager: ObservableObject {
                 }
                 
                 let isFirstShow = !shownPanels.contains(windowId)
-                let logicalTarget = NSPoint(x: x, y: (isClassicStyle ? (originY + currentHeight / 2) : yCenter) - swipeOffset)
+                let logicalY = isShowcase ? (screen.frame.origin.y + screen.frame.height / 2) : (isClassicStyle ? (originY + currentHeight / 2) : yCenter)
+                let logicalTarget = NSPoint(x: x, y: logicalY - swipeOffset)
                 
                 if isFirstShow {
                     shownPanels.insert(windowId)
@@ -1155,10 +1168,13 @@ class VisorProWindowManager: ObservableObject {
             }
         }
         
-        let isSystemPill = (style == "system") && !(overlay.type == .airpodsGroupBattery && MediaKeyManager.shared.airPodsSettings().caseOpenStyle == "iosCard")
+        let isShowcase = OverlayStateRelay.shared.isStylesShowcaseMode
+        let showcaseScale = stylesShowcaseScale(for: style)
+        let showcasePad: CGFloat = 64.0
+        let isSystemPill = !isShowcase && (style == "system") && !(overlay.type == .airpodsGroupBattery && MediaKeyManager.shared.airPodsSettings().caseOpenStyle == "iosCard")
         let pad = VisorProWindowManager.panelPadding
-        let panelW: CGFloat = isSystemPill ? (w + 10.0) : (w + (pad * 2))
-        let panelH: CGFloat = isSystemPill ? (h + 10.0) : (h + (pad * 2))
+        let panelW: CGFloat = isShowcase ? ceil(w * showcaseScale + showcasePad * 2) : (isSystemPill ? (w + 10.0) : (w + (pad * 2)))
+        let panelH: CGFloat = isShowcase ? ceil(h * showcaseScale + showcasePad * 2) : (isSystemPill ? (h + 10.0) : (h + (pad * 2)))
         let panel = VisorProOverlayPanel(
             contentRect: NSRect(x: 0, y: 0, width: panelW, height: panelH),
             styleMask: [.nonactivatingPanel, .borderless],
@@ -1166,7 +1182,7 @@ class VisorProWindowManager: ObservableObject {
             defer: false
         )
         let isAirPodsIOSCard = (overlay.type == .airpodsGroupBattery && (style == "system" || style == "classic") && MediaKeyManager.shared.airPodsSettings().caseOpenStyle == "iosCard")
-        panel.createdStyleKey = "\(style)_\(isAirPodsIOSCard)"
+        panel.createdStyleKey = "\(style)_\(isAirPodsIOSCard)_\(isShowcase)"
         panel.overlayId = overlay.id
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
@@ -1836,9 +1852,11 @@ struct SingleOverlayContainer: View {
             let settings = MediaKeyManager.shared.airPodsSettings()
             return settings.caseOpenStyle == "iosCard"
         }()
-        let isSystemPill = (mediaKeyManager.effectiveOverlayStyle == "system") && !isAirPodsIOSCard
-        let isTop = isSystemPill || currentPos.hasPrefix("top")
-        let isBottom = currentPos.hasPrefix("bottom")
+        let isShowcase = stateRelay.isStylesShowcaseMode
+        let showcaseScale: CGFloat = isShowcase ? (mediaKeyManager.effectiveOverlayStyle == "classic" ? 1.20 : 1.55) : 1.0
+        let isSystemPill = !isShowcase && (mediaKeyManager.effectiveOverlayStyle == "system") && !isAirPodsIOSCard
+        let isTop = !isShowcase && (isSystemPill || currentPos.hasPrefix("top"))
+        let isBottom = !isShowcase && currentPos.hasPrefix("bottom")
         let positionAnchor: UnitPoint = isTop ? .top : (isBottom ? .bottom : .center)
         let rotationAnchor: UnitPoint = (animType == "flip") ? .top : positionAnchor
         let scaleAnchor: UnitPoint = (animType == "unfold") ? .top : positionAnchor
@@ -1864,12 +1882,15 @@ struct SingleOverlayContainer: View {
                 .offset(y: appearOffset)
                 .opacity(appearOpacity)
         }
+        .scaleEffect(showcaseScale, anchor: .center)
         .padding(
-            isSystemPill
-            ? EdgeInsets(top: 4, leading: 5, bottom: 6, trailing: 5)
-            : EdgeInsets(top: VisorProWindowManager.panelPadding, leading: VisorProWindowManager.panelPadding, bottom: VisorProWindowManager.panelPadding, trailing: VisorProWindowManager.panelPadding)
+            isShowcase
+            ? EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
+            : (isSystemPill
+                ? EdgeInsets(top: 4, leading: 5, bottom: 6, trailing: 5)
+                : EdgeInsets(top: VisorProWindowManager.panelPadding, leading: VisorProWindowManager.panelPadding, bottom: VisorProWindowManager.panelPadding, trailing: VisorProWindowManager.panelPadding))
         )
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isTop ? .top : (isBottom ? .bottom : .center))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isShowcase ? .center : (isTop ? .top : (isBottom ? .bottom : .center)))
         .onAppear {
             let isSysOrClassic = (MediaKeyManager.shared.effectiveOverlayStyle == "system" || MediaKeyManager.shared.effectiveOverlayStyle == "classic")
             let settings = MediaKeyManager.shared.airPodsSettings()

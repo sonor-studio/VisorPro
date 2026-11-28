@@ -126,7 +126,7 @@ class AudioRouteObserver {
     }
     
     func handleVolumeChanged() {
-        guard let manager = manager, !manager.useSystemOSD else { return }
+        guard let manager = manager, !manager.useSystemOSD, !OverlayStateRelay.shared.isDemoMode else { return }
         
         
         VolumeManager.shared.fetchCurrentVolume { [weak manager] vol, muted in

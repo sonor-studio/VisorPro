@@ -304,7 +304,7 @@ struct UniversalSystemOverlayView: View {
                     .padding(.leading, 19)
                     
                     ZStack(alignment: .leading) {
-                        if isHovering {
+                        if isHovering && !OverlayStateRelay.shared.isStylesShowcaseMode {
                             // Native macOS SwiftUI Slider (same as used in microphone & corner settings)
                             Slider(
                                 value: Binding(

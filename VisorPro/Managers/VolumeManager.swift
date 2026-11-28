@@ -47,7 +47,7 @@ class VolumeManager {
             &defaultDeviceAddress,
             DispatchQueue.main
         ) { [weak self] _, _ in
-            guard let self = self else { return }
+            guard let self = self, !OverlayStateRelay.shared.isDemoMode else { return }
             self.lastRouteChangeTime = Date()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 let oldName = MediaKeyManager.shared.currentAudioDeviceName
@@ -73,7 +73,7 @@ class VolumeManager {
             &defaultInputAddress,
             DispatchQueue.main
         ) { [weak self] _, _ in
-            guard let self = self else { return }
+            guard let self = self, !OverlayStateRelay.shared.isDemoMode else { return }
             self.lastRouteChangeTime = Date()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 let newName = self.getCurrentInputDeviceName()

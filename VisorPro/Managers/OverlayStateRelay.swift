@@ -374,6 +374,11 @@ class OverlayStateRelay: ObservableObject {
     
     // MARK: - Window closing state (for exit animations)
     @Published var closingPanels: Set<String> = []
+
+    // MARK: - Trailer Demo Mode runtime
+    @Published var isDemoMode: Bool = false
+    @Published var demoVolumeExpanded: Bool = false
+    @Published var isStylesShowcaseMode: Bool = false
 }
 
 class SwipeStateRelay: ObservableObject {

@@ -147,7 +147,7 @@ struct VolumeOverlayView: View {
     @State private var availableDevices: [(id: UInt32, name: String)] = VolumeManager.shared.getAvailableOutputDevices()
 
     var body: some View {
-        let currentDevices = isPreview ? [(id: UInt32(1), name: "MacBook Pro Speakers"), (id: UInt32(2), name: "AirPods Pro")] : availableDevices
+        let currentDevices = (isPreview || overlayState.isDemoMode) ? [(id: UInt32(1), name: "MacBook Pro Speakers"), (id: UInt32(2), name: "AirPods Pro")] : availableDevices
         let volPos = MediaKeyManager.shared.getOverlayPosition(for: "volumeOverlayPosition")
         let calcHeight: CGFloat = currentDevices.isEmpty ? 18 : 18 + CGFloat(currentDevices.count * 32 + (currentDevices.count - 1) * 4)
         
@@ -262,8 +262,23 @@ struct VolumeOverlayView: View {
             }
         }
         .onChange(of: overlayState.audioDevicesChanged) { _, _ in
-            if !isPreview {
+            if !isPreview && !overlayState.isDemoMode {
                 availableDevices = VolumeManager.shared.getAvailableOutputDevices()
+            }
+        }
+        .onChange(of: overlayState.demoVolumeExpanded) { _, shouldExpand in
+            guard overlayState.isDemoMode else { return }
+            let bouncy = UserDefaults.standard.object(forKey: "enableBouncyExpansion") as? Bool ?? true
+            let anim: Animation = shouldExpand
+                ? (bouncy ? .spring(response: 0.4, dampingFraction: 0.6) : .easeInOut(duration: 0.25))
+                : .easeOut(duration: 0.2)
+            withAnimation(anim) {
+                isExpanded = shouldExpand
+            }
+        }
+        .onAppear {
+            if overlayState.isDemoMode && overlayState.demoVolumeExpanded {
+                isExpanded = true
             }
         }
     }

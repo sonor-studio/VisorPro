@@ -22,7 +22,7 @@ struct TimeoutProgressBar: View {
         }
         .offset(x: -((trackWidth + 15) * (1.0 - min(1.0, max(0, animatedProgress)))))
         .onChange(of: isHovering) { _, hovering in
-            if isPreview { return }
+            if isPreview || OverlayStateRelay.shared.isDemoMode { return }
             currentHoveringState = hovering
             let outDuration = max(0.1, hoverOutDuration - 0.2)
             withAnimation(hovering ? .easeOut(duration: 0.2) : .linear(duration: outDuration)) {
@@ -40,7 +40,7 @@ struct TimeoutProgressBar: View {
                 }
             }
             
-            if isPreview { return }
+            if isPreview || OverlayStateRelay.shared.isDemoMode { return }
             
             if !isHovering {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
