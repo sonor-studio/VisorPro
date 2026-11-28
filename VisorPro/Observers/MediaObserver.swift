@@ -22,6 +22,9 @@ class MediaObserver {
     private weak var manager: MediaKeyManager?
     private var helperProcess: Process?
     private var outputPipe: Pipe?
+    private var restartBackoffSeconds: TimeInterval = 1.0
+    private var helperLaunchGeneration: UInt64 = 0
+    private var isStopped = false
 
     // CoreAudio Output State
     private var outputDevice: AudioDeviceID = 0
@@ -60,10 +63,20 @@ class MediaObserver {
     // MARK: - Background JXA Helper Daemon
 
     private func startHelperProcess() {
+        guard !isStopped else { return }
+
+        helperLaunchGeneration &+= 1
+        let generation = helperLaunchGeneration
+
+        outputPipe?.fileHandleForReading.readabilityHandler = nil
+        try? outputPipe?.fileHandleForReading.close()
+        outputPipe = nil
+
         helperProcess?.terminationHandler = nil
         if helperProcess?.isRunning == true {
             helperProcess?.terminate()
         }
+        helperProcess = nil
 
         // JavaScript for Automation loop.
         // Uses Apple-signed system /usr/bin/osascript to query MRNowPlayingRequest.
@@ -136,21 +149,23 @@ class MediaObserver {
 
         // 2. Real-time change observer loop
         while (true) {
-            $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.date());
-            $.NSThread.sleepForTimeInterval(0.15);
+            $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.date);
+            $.NSThread.sleepForTimeInterval(0.3);
 
-            let title = '';
-            let isPlaying = false;
-            const item = req ? req.localNowPlayingItem : null;
-            if (item && item.nowPlayingInfo) {
-                const d = item.nowPlayingInfo;
-                try { const t = d.valueForKey('kMRMediaRemoteNowPlayingInfoTitle'); if (t) title = t.js; } catch(e){}
-                try { const rate = d.valueForKey('kMRMediaRemoteNowPlayingInfoPlaybackRate'); if (rate && rate.js > 0) isPlaying = true; } catch(e){}
-            }
+            try {
+                let title = '';
+                let isPlaying = false;
+                const item = req ? req.localNowPlayingItem : null;
+                if (item && item.nowPlayingInfo) {
+                    const d = item.nowPlayingInfo;
+                    try { const t = d.valueForKey('kMRMediaRemoteNowPlayingInfoTitle'); if (t) title = t.js; } catch(e){}
+                    try { const rate = d.valueForKey('kMRMediaRemoteNowPlayingInfoPlaybackRate'); if (rate && rate.js > 0) isPlaying = true; } catch(e){}
+                }
 
-            if (title !== lastTitle || isPlaying !== lastPlaying) {
-                snapshot(false);
-            }
+                if (title !== lastTitle || isPlaying !== lastPlaying) {
+                    snapshot(false);
+                }
+            } catch(e) {}
         }
         """
 
@@ -163,8 +178,16 @@ class MediaObserver {
 
         pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
-            guard !data.isEmpty, let self = self,
-                  let str = String(data: data, encoding: .utf8) else { return }
+            guard !data.isEmpty else {
+                // Clear handler on EOF so DispatchSource stops firing in a busy spin loop
+                handle.readabilityHandler = nil
+                return
+            }
+            guard let self = self else {
+                handle.readabilityHandler = nil
+                return
+            }
+            guard let str = String(data: data, encoding: .utf8) else { return }
 
             let lines = str.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
             for line in lines {
@@ -172,9 +195,22 @@ class MediaObserver {
             }
         }
 
+        let launchTime = Date()
         proc.terminationHandler = { [weak self] _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                self?.startHelperProcess()
+            pipe.fileHandleForReading.readabilityHandler = nil
+            DispatchQueue.main.async {
+                guard let self = self, !self.isStopped, self.helperLaunchGeneration == generation else { return }
+                let uptime = Date().timeIntervalSince(launchTime)
+                if uptime > 10.0 {
+                    self.restartBackoffSeconds = 1.0
+                } else {
+                    self.restartBackoffSeconds = min(self.restartBackoffSeconds * 2.0, 30.0)
+                }
+                let delay = self.restartBackoffSeconds
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self = self, !self.isStopped, self.helperLaunchGeneration == generation else { return }
+                    self.startHelperProcess()
+                }
             }
         }
 
@@ -183,6 +219,8 @@ class MediaObserver {
             self.helperProcess = proc
             self.outputPipe = pipe
         } catch {
+            proc.terminationHandler = nil
+            pipe.fileHandleForReading.readabilityHandler = nil
         }
     }
 
@@ -722,9 +760,14 @@ class MediaObserver {
     }
 
     deinit {
+        isStopped = true
+        helperLaunchGeneration &+= 1
         audioPauseTimer?.invalidate()
         audioPauseTimer = nil
         DistributedNotificationCenter.default().removeObserver(self)
+        outputPipe?.fileHandleForReading.readabilityHandler = nil
+        try? outputPipe?.fileHandleForReading.close()
+        outputPipe = nil
         helperProcess?.terminationHandler = nil
         helperProcess?.terminate()
     }

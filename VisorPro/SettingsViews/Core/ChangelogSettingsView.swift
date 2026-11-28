@@ -23,7 +23,7 @@ struct ChangelogSettingsView: View {
                     }
                     
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Recent changes")
+                        Text("What's New")
                             .font(.system(size: 22, weight: .bold))
                         
                         Text("Recent updates, new features, and improvements.")
@@ -43,6 +43,279 @@ struct ChangelogSettingsView: View {
                     Spacer()
                 }
                 .padding(.bottom, 16)
+                
+                Divider()
+                    .padding(.bottom, 32)
+                
+                // Version 2.0.3 Area
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("VisorPro 2.0.3")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(.primary)
+                    
+                    Text("Fixes disabled overlays re-appearing, adds Apple TV media detection, refines the AirPods iOS Card low-battery ring, and polishes PiP layering and layout.")
+                        .font(.system(size: 14))
+                        .foregroundColor(.secondary)
+                        .padding(.bottom, 8)
+                    
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 24), GridItem(.flexible(), spacing: 24)], spacing: 32) {
+                        
+                        ChangelogCard(
+                            icon: "eye.slash.fill",
+                            title: "Disabled Overlays Stay Hidden",
+                            description: "Fixes a bug where turned-off overlay modules could still appear unexpectedly. Disabling a module now immediately hides active overlays and keeps them off.",
+                            preview: ZStack {
+                                RoundedRectangle(cornerRadius: 12)
+                                    .fill(Color.orange.opacity(0.05))
+                                
+                                VStack(spacing: 10) {
+                                    // Faded pill representing dismissed overlay
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "speaker.wave.2.fill")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundColor(.secondary)
+                                        Capsule()
+                                            .fill(Color.secondary.opacity(0.25))
+                                            .frame(width: 64, height: 4)
+                                    }
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(Color(NSColor.controlBackgroundColor).opacity(0.6))
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                                            .foregroundColor(.secondary.opacity(0.3))
+                                    )
+                                    .opacity(0.65)
+                                    
+                                    // Settings toggle row in OFF state
+                                    HStack(spacing: 8) {
+                                        ZStack {
+                                            RoundedRectangle(cornerRadius: 5)
+                                                .fill(Color.orange.opacity(0.15))
+                                                .frame(width: 20, height: 20)
+                                            Image(systemName: "eye.slash.fill")
+                                                .font(.system(size: 10, weight: .semibold))
+                                                .foregroundColor(.orange)
+                                        }
+                                        Text("Overlay")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundColor(.primary)
+                                            .lineLimit(1)
+                                        Spacer()
+                                        Capsule()
+                                            .fill(Color.secondary.opacity(0.25))
+                                            .frame(width: 28, height: 16)
+                                            .overlay(
+                                                Circle()
+                                                    .fill(Color.white)
+                                                    .shadow(color: .black.opacity(0.15), radius: 1, y: 0.5)
+                                                    .frame(width: 12, height: 12)
+                                                    .padding(.leading, 2),
+                                                alignment: .leading
+                                            )
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 7)
+                                    .frame(width: 166)
+                                    .background(Color(NSColor.controlBackgroundColor))
+                                    .cornerRadius(10)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .stroke(Color.secondary.opacity(0.18), lineWidth: 1)
+                                    )
+                                    .shadow(color: .black.opacity(0.06), radius: 4, y: 2)
+                                }
+                            }
+                        )
+                        
+                        ChangelogCard(
+                            icon: "airpodsmax",
+                            title: "AirPods iOS Card & Low Battery Ring",
+                            description: "Highlights AirPods battery rings in red at 20% or below even while charging, fixes AirPods Max detection, and adds a quick-revert button to AirPods Mode.",
+                            preview: ZStack {
+                                RoundedRectangle(cornerRadius: 12)
+                                    .fill(Color.red.opacity(0.05))
+                                
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 16)
+                                        .fill(Color(NSColor.controlBackgroundColor))
+                                        .frame(width: 132, height: 86)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 16)
+                                                .stroke(Color.secondary.opacity(0.18), lineWidth: 1)
+                                        )
+                                        .shadow(color: .black.opacity(0.08), radius: 5, y: 3)
+                                    
+                                    HStack(spacing: 22) {
+                                        VStack(spacing: 7) {
+                                            Image(systemName: "airpodspro")
+                                                .font(.system(size: 20, weight: .medium))
+                                                .foregroundColor(.primary)
+                                            ZStack {
+                                                Circle()
+                                                    .stroke(Color.secondary.opacity(0.2), lineWidth: 2.5)
+                                                Circle()
+                                                    .trim(from: 0, to: 0.18)
+                                                    .stroke(Color(nsColor: .systemRed), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                                    .rotationEffect(.degrees(-90))
+                                            }
+                                            .frame(width: 18, height: 18)
+                                            Text("18%")
+                                                .font(.system(size: 9, weight: .semibold))
+                                                .foregroundColor(.primary)
+                                        }
+                                        
+                                        VStack(spacing: 7) {
+                                            Image(systemName: "airpodspro.chargingcase.wireless.fill")
+                                                .font(.system(size: 20, weight: .medium))
+                                                .foregroundColor(.primary)
+                                            ZStack {
+                                                Circle()
+                                                    .stroke(Color.secondary.opacity(0.2), lineWidth: 2.5)
+                                                Circle()
+                                                    .trim(from: 0, to: 0.85)
+                                                    .stroke(Color(nsColor: .systemGreen), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                                    .rotationEffect(.degrees(-90))
+                                            }
+                                            .frame(width: 18, height: 18)
+                                            Text("85%")
+                                                .font(.system(size: 9, weight: .semibold))
+                                                .foregroundColor(.secondary)
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                        
+                        ChangelogCard(
+                            icon: "tv.fill",
+                            title: "Apple TV & Native Media Detection",
+                            description: "Fixes Now Playing detection for native apps like Apple TV, improves media key responsiveness, and checks window visibility so minimized players still show overlays.",
+                            preview: ZStack {
+                                RoundedRectangle(cornerRadius: 12)
+                                    .fill(Color.blue.opacity(0.05))
+                                
+                                HStack(spacing: 10) {
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 7)
+                                            .fill(Color.primary.opacity(0.08))
+                                            .frame(width: 26, height: 26)
+                                        Image(systemName: "tv.fill")
+                                            .font(.system(size: 13, weight: .medium))
+                                            .foregroundColor(.primary)
+                                    }
+                                    
+                                    VStack(alignment: .leading, spacing: 1.5) {
+                                        Text("Now Playing")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundColor(.primary)
+                                            .lineLimit(1)
+                                            .fixedSize(horizontal: true, vertical: false)
+                                        Text("Apple TV")
+                                            .font(.system(size: 10))
+                                            .foregroundColor(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                    
+                                    Spacer(minLength: 6)
+                                    
+                                    ZStack {
+                                        Circle()
+                                            .fill(Color.blue.opacity(0.15))
+                                            .frame(width: 24, height: 24)
+                                        Image(systemName: "play.fill")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundColor(.blue)
+                                    }
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .frame(width: 196)
+                                .background(Color(NSColor.controlBackgroundColor))
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule()
+                                        .stroke(Color.secondary.opacity(0.18), lineWidth: 1)
+                                )
+                                .shadow(color: .black.opacity(0.07), radius: 5, y: 2)
+                            }
+                        )
+                        
+                        ChangelogCard(
+                            icon: "pip.fill",
+                            title: "PiP Layering & Visual Polish",
+                            description: "Ensures overlays stay visible above Picture-in-Picture windows, refines menu bar behavior in fullscreen, and improves text spacing and visual consistency.",
+                            preview: ZStack {
+                                RoundedRectangle(cornerRadius: 12)
+                                    .fill(Color.teal.opacity(0.05))
+                                
+                                ZStack(alignment: .top) {
+                                    // Centered PiP window mockup
+                                    RoundedRectangle(cornerRadius: 11)
+                                        .fill(Color(NSColor.controlBackgroundColor).opacity(0.75))
+                                        .frame(width: 158, height: 74)
+                                        .overlay(
+                                            HStack(spacing: 6) {
+                                                Image(systemName: "pip.fill")
+                                                    .font(.system(size: 12, weight: .medium))
+                                                    .foregroundColor(.secondary)
+                                                Text("Picture-in-Picture")
+                                                    .font(.system(size: 10, weight: .medium))
+                                                    .foregroundColor(.secondary)
+                                                    .lineLimit(1)
+                                            }
+                                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                                        )
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 11)
+                                                .stroke(Color.secondary.opacity(0.22), lineWidth: 1)
+                                        )
+                                        .offset(y: 12)
+                                    
+                                    // Real VisorPro Default overlay floating above PiP
+                                    UniversalOverlayView(
+                                        isPreview: true,
+                                        forcedStyle: "default",
+                                        isExpanded: .constant(false),
+                                        showProgressBar: true,
+                                        progress: 0.7,
+                                        barColor: .teal,
+                                        customWidth: 185,
+                                        customHeight: 54,
+                                        isExpandable: false,
+                                        baseContent: {
+                                            HStack(alignment: .center, spacing: 12) {
+                                                Image(systemName: "wifi")
+                                                    .font(.system(size: 16, weight: .medium))
+                                                    .foregroundColor(.teal)
+                                                    .frame(width: 24, height: 22)
+                                                
+                                                VStack(alignment: .leading, spacing: 5) {
+                                                    RoundedRectangle(cornerRadius: 3)
+                                                        .fill(Color.secondary.opacity(0.4))
+                                                        .frame(width: 44, height: 6)
+                                                    RoundedRectangle(cornerRadius: 3)
+                                                        .fill(Color.primary.opacity(0.5))
+                                                        .frame(width: 68, height: 8)
+                                                }
+                                                Spacer(minLength: 8)
+                                            }
+                                            .padding(.horizontal, 18)
+                                        },
+                                        expandedContent: {
+                                            EmptyView()
+                                        }
+                                    )
+                                    .scaleEffect(0.76)
+                                    .offset(y: -14)
+                                }
+                            }
+                        )
+                    }
+                }
+                .padding(.bottom, 40)
                 
                 Divider()
                     .padding(.bottom, 32)
@@ -1571,6 +1844,7 @@ struct ChangelogSettingsView: View {
         }
         .environment(\.overlayForcedStyle, "default")
         .environment(\.overlayForcedMinimal, false)
+        .environment(\.disableOverlayPreviewInteraction, true)
     }
 }
 

@@ -282,7 +282,7 @@ struct AirPodsIOSCardOverlayView: View {
                     .strokeBorder(isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.05), lineWidth: 1)
             }
             .clipShape(RoundedRectangle(cornerRadius: 38, style: .continuous))
-            .shadow(color: Color.black.opacity(isDark ? 0.45 : 0.16), radius: 26, x: 0, y: 12)
+            .shadow(color: Color.black.opacity(isDark ? 0.42 : 0.15), radius: 14, x: 0, y: 6)
         )
         .contentShape(Rectangle())
         .onTapGesture {

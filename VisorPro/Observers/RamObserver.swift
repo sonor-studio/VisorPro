@@ -69,8 +69,6 @@ class RamObserver: ObservableObject {
                 self.usedRamGB = used / (1024 * 1024 * 1024)
                 self.ramUsagePercent = percent
                 
-                print(String(format: "[VisorPro RAM] Used: %.2f GB / %.2f GB (%.1f%%)", self.usedRamGB, self.totalRamGB, percent))
-                
                 // Sync with MediaKeyManager
                 MediaKeyManager.shared.ramUsagePercent = percent
                 MediaKeyManager.shared.usedRamGB = self.usedRamGB

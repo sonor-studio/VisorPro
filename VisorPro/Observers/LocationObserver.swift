@@ -63,14 +63,22 @@ class LocationObserver {
         
         pipe?.fileHandleForReading.readabilityHandler = { [weak self] fileHandle in
             let data = fileHandle.availableData
-            guard data.count > 0, let output = String(data: data, encoding: .utf8) else { return }
+            guard !data.isEmpty else {
+                fileHandle.readabilityHandler = nil
+                return
+            }
+            guard let self = self else {
+                fileHandle.readabilityHandler = nil
+                return
+            }
+            guard let output = String(data: data, encoding: .utf8) else { return }
             
             if output.localizedCaseInsensitiveContains("authorized for location") || 
                output.localizedCaseInsensitiveContains("sending location to client") ||
                (output.localizedCaseInsensitiveContains("client") && output.localizedCaseInsensitiveContains("starting now")) {
                 
-                guard let appName = self?.extractAppName(from: output), !appName.isEmpty else { return }
-                guard let manager = self?.manager else { return }
+                guard let appName = self.extractAppName(from: output), !appName.isEmpty else { return }
+                guard let manager = self.manager else { return }
                 
                 DispatchQueue.main.async {
                     if !manager.locationHistory.contains(appName) {
@@ -82,8 +90,8 @@ class LocationObserver {
                 guard shouldShow else { return }
                 
                 let now = Date()
-                if let last = self?.lastTriggerTime, now.timeIntervalSince(last) > 3.0 {
-                    self?.lastTriggerTime = now
+                if now.timeIntervalSince(self.lastTriggerTime) > 3.0 {
+                    self.lastTriggerTime = now
                     DispatchQueue.main.async {
                         manager.triggerLocationIndicator(appName: appName)
                     }
@@ -98,6 +106,7 @@ class LocationObserver {
     }
     
     func stopObserving() {
+        pipe?.fileHandleForReading.readabilityHandler = nil
         process?.terminate()
         process = nil
         pipe = nil

@@ -129,7 +129,7 @@ struct SettingsView: View {
                             selection = .appearance
                         }
                         .id(SidebarItem.appearance)
-                        SidebarRow(title: "Changelog", icon: "clock.arrow.circlepath", color: .orange, isSelected: selection == .recentChanges) {
+                        SidebarRow(title: "What's New", icon: "clock.arrow.circlepath", color: .orange, isSelected: selection == .recentChanges) {
                             selection = .recentChanges
                         }
                         .id(SidebarItem.recentChanges)

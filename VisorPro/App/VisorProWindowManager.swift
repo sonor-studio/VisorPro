@@ -19,6 +19,7 @@ class VisorProWindowManager: ObservableObject {
     private var overlayTimestamps: [String: Date] = [:]
     private var animatingEntryPanels: Set<String> = []
     private var reportedTelemetryTimestamps: [String: Date] = [:]
+    private var lastCaseOpenSoundEventId: UUID?
     
     private func closePanel(id: String, window: NSWindow) {
         (window as? VisorProOverlayWindow)?.isBeingClosed = true
@@ -1022,6 +1023,17 @@ class VisorProWindowManager: ObservableObject {
                     targetOrigins[windowId] = targetOrigin
                     logicalTargetOrigins[windowId] = logicalTarget
                     animatingEntryPanels.insert(windowId)
+                    
+                    if overlay.type == .airpodsGroupBattery {
+                        let eventId = MediaKeyManager.shared.airpodsGroupBatteryEventId
+                        if self.lastCaseOpenSoundEventId != eventId {
+                            self.lastCaseOpenSoundEventId = eventId
+                            let settings = MediaKeyManager.shared.airPodsSettings()
+                            if settings.notifyOnCaseOpen && !settings.soundOnCaseOpen.isEmpty {
+                                MediaKeyManager.shared.playNotificationSound(named: settings.soundOnCaseOpen)
+                            }
+                        }
+                    }
                     
                     let animType = UserDefaults.standard.string(forKey: "overlayAnimationType") ?? "fluid_bounce"
                     let entryDuration: Double = (animType == "fluid_drop" ? 0.28 : (animType == "flip" ? 0.35 : (animType == "system" ? 0.22 : 0.20)))

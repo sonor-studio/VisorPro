@@ -50,7 +50,7 @@ Click on overlays to expand them into a rich dashboard showing real-time metrics
 
 ## 🚀 Requirements
 
-- **macOS**: macOS 14.0 (Sonoma) or newer.
+- **macOS**: macOS 14.6 (Sonoma) or newer.
 
 ## 🛠 Installation
 

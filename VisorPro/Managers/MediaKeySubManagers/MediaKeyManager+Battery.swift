@@ -274,9 +274,6 @@ extension MediaKeyManager {
             
             if !wasVisible {
                 self.cancelOverlayHide(for: "airpodsGroupBattery")
-                if !settings.soundOnCaseOpen.isEmpty {
-                    self.playNotificationSound(named: settings.soundOnCaseOpen)
-                }
             }
             let pos = self.getOverlayPosition(for: "batteryOverlayPosition")
             self.dismissCollidingIndicators(newPosition: pos, source: "airpodsGroupBattery")
@@ -290,12 +287,10 @@ extension MediaKeyManager {
                 if !wasVisible {
                     self.airpodsGroupBatteryEventId = UUID()
                     OverlayStateRelay.shared.airpodsGroupBatteryTimerId = UUID()
+                    self.overlayTriggerTimes["airpodsGroupBattery"] = Date()
                 }
                 self.showAirpodsGroupBatteryIndicator = true
                 self.notifyOverlayStateChanged()
-                if !wasVisible {
-                    self.overlayTriggerTimes["airpodsGroupBattery"] = Date()
-                }
             }
             
             // Schedule auto-hide timer if behavior is set to auto-hide

@@ -193,6 +193,10 @@ private struct OverlayForcedMinimalKey: EnvironmentKey {
     static let defaultValue: Bool? = nil
 }
 
+private struct DisableOverlayPreviewInteractionKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
 extension EnvironmentValues {
     var overlayForcedStyle: String? {
         get { self[OverlayForcedStyleKey.self] }
@@ -202,6 +206,10 @@ extension EnvironmentValues {
         get { self[OverlayForcedMinimalKey.self] }
         set { self[OverlayForcedMinimalKey.self] = newValue }
     }
+    var disableOverlayPreviewInteraction: Bool {
+        get { self[DisableOverlayPreviewInteractionKey.self] }
+        set { self[DisableOverlayPreviewInteractionKey.self] = newValue }
+    }
 }
 
 struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
@@ -209,6 +217,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.overlayForcedStyle) var overlayForcedStyle
     @Environment(\.overlayForcedMinimal) var overlayForcedMinimal
+    @Environment(\.disableOverlayPreviewInteraction) var disableOverlayPreviewInteraction
     
     var isPreview: Bool = false
     var forcedStyle: String? = nil
@@ -857,6 +866,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
             }
         }
         .onHoverExact { hovering in
+            guard !disableOverlayPreviewInteraction else { return }
             let anim: Animation = enableBouncyExpansion ? .spring(response: 0.38, dampingFraction: 0.65) : .easeInOut(duration: 0.22)
             withAnimation(anim) {
                 isHovering = hovering
@@ -944,7 +954,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
             updateBendProgress()
         }
         .overlay(alignment: .topLeading) {
-            if enableCloseButton && allowCloseButton {
+            if enableCloseButton && allowCloseButton && !disableOverlayPreviewInteraction {
                 Button {
                     if isPreview {
                         NotificationCenter.default.post(name: NSNotification.Name("PreviewDismissTriggered"), object: nil)

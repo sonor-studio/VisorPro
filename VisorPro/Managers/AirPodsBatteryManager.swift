@@ -64,9 +64,16 @@ class AirPodsBatteryManager: ObservableObject {
             let fileHandle = self.pipe!.fileHandleForReading
             fileHandle.readabilityHandler = { [weak self] handle in
                 let data = handle.availableData
-                if data.isEmpty { return }
+                if data.isEmpty {
+                    handle.readabilityHandler = nil
+                    return
+                }
+                guard let self = self else {
+                    handle.readabilityHandler = nil
+                    return
+                }
                 if let str = String(data: data, encoding: .utf8) {
-                    self?.processIncomingData(str)
+                    self.processIncomingData(str)
                 }
             }
             
@@ -237,15 +244,16 @@ class AirPodsBatteryManager: ObservableObject {
         // 2. If no MAC address was found in the line, check if it contains the device name
         if PermissionHelper.isBluetoothAuthorized(), let devices = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] {
             for device in devices {
-                if let name = device.name?.lowercased(), !name.isEmpty, name != "airpods" {
-                    if lowerLine.contains(name) {
+                if let name = device.name?.lowercased(), !name.isEmpty {
+                    let isAirPodsDevice = name.contains("airpod") || name.contains("beats")
+                    if isAirPodsDevice && name.count >= 4 && lowerLine.contains(name) {
                         return true
                     }
                 }
             }
         }
         let customName = getCustomAirPodsName().lowercased()
-        if customName != "airpods" && lowerLine.contains(customName) {
+        if customName.count >= 4 && lowerLine.contains(customName) {
             return true
         }
         
@@ -272,7 +280,14 @@ class AirPodsBatteryManager: ObservableObject {
                 self.lastLidOpenTime = Date()
                 // Only request battery overlay from lid open if user isn't currently using AirPods in ear
                 if !self.isAnyInEar {
-                    self.wantsBatteryOverlayFromLidOpen = true
+                    let left = OverlayStateRelay.shared.airpodsLeftBattery
+                    let right = OverlayStateRelay.shared.airpodsRightBattery
+                    let caseBat = OverlayStateRelay.shared.airpodsCaseBattery
+                    if left > 0 || right > 0 || caseBat > 0 {
+                        self.triggerOverlay()
+                    } else {
+                        self.wantsBatteryOverlayFromLidOpen = true
+                    }
                 }
             }
         }
@@ -553,6 +568,7 @@ class AirPodsBatteryManager: ObservableObject {
 
     deinit {
         stopValidationTimer()
+        pipe?.fileHandleForReading.readabilityHandler = nil
         process?.terminate()
     }
 }
