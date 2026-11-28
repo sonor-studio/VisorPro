@@ -129,7 +129,7 @@ struct AirPodsIOSCardOverlayView: View {
     var previewCaseBattery: Int = 70
     var previewCaseCharging: Bool = false
     
-    private var leftBattery: Int { isPreview ? (previewToggleSplit ? 99 : previewLeftBattery) : overlayState.airpodsLeftBattery }
+    private var leftBattery: Int { isPreview ? (previewToggleSplit ? 18 : previewLeftBattery) : overlayState.airpodsLeftBattery }
     private var leftCharging: Bool { isPreview ? (previewToggleSplit ? false : previewLeftCharging) : overlayState.airpodsLeftCharging }
     private var rightBattery: Int { isPreview ? previewRightBattery : overlayState.airpodsRightBattery }
     private var rightCharging: Bool { isPreview ? previewRightCharging : overlayState.airpodsRightCharging }
@@ -639,11 +639,8 @@ struct CircularBatteryGaugeView: View {
     var strokeWidth: CGFloat = 3.0
     
     private var strokeColor: Color {
-        if isCharging {
-            return Color(nsColor: .systemGreen)
-        }
         if percentage <= 20 {
-            return Color.red
+            return Color(nsColor: .systemRed)
         }
         return Color(nsColor: .systemGreen)
     }

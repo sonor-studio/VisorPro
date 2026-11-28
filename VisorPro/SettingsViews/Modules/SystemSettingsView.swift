@@ -39,6 +39,17 @@ struct SystemSettingsView: View {
                             RoundedRectangle(cornerRadius: 10)
                                 .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
                         )
+                        .onChange(of: showSystemModule) { _, isEnabled in
+                            mediaKeyManager.showSystemModule = isEnabled
+                            if !isEnabled {
+                                withAnimation {
+                                    mediaKeyManager.showRamIndicator = false
+                                    mediaKeyManager.showCpuIndicator = false
+                                }
+                                mediaKeyManager.cpuAlertTriggered = false
+                                RamObserver.shared.resetAlertFlag()
+                            }
+                        }
                     }
                     .padding(.horizontal)
                 }

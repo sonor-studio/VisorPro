@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import CoreLocation
+import SwiftUI
 
 @MainActor
 final class MenuBarManager: NSObject, NSMenuDelegate, NSMenuItemValidation {
@@ -407,12 +408,31 @@ final class MenuBarManager: NSObject, NSMenuDelegate, NSMenuItemValidation {
     
     @objc private func toggleSystem() {
         let current = UserDefaults.standard.object(forKey: "showSystemModule") as? Bool ?? true
-        UserDefaults.standard.set(!current, forKey: "showSystemModule")
+        let newValue = !current
+        UserDefaults.standard.set(newValue, forKey: "showSystemModule")
+        MediaKeyManager.shared.showSystemModule = newValue
+        if !newValue {
+            withAnimation {
+                MediaKeyManager.shared.showRamIndicator = false
+                MediaKeyManager.shared.showCpuIndicator = false
+            }
+            MediaKeyManager.shared.cpuAlertTriggered = false
+            RamObserver.shared.resetAlertFlag()
+        }
     }
     
     @objc private func toggleTrash() {
         let current = UserDefaults.standard.object(forKey: "showTrashModule") as? Bool ?? true
-        UserDefaults.standard.set(!current, forKey: "showTrashModule")
+        let newValue = !current
+        UserDefaults.standard.set(newValue, forKey: "showTrashModule")
+        MediaKeyManager.shared.showTrashModule = newValue
+        if !newValue {
+            withAnimation {
+                MediaKeyManager.shared.showTrashIndicator = false
+                MediaKeyManager.shared.showFileDeletedIndicator = false
+            }
+            MediaKeyManager.shared.trashAlertTriggered = false
+        }
     }
     
     @objc private func toggleAccessoryItem(_ sender: NSMenuItem) {

@@ -36,6 +36,16 @@ struct TrashSettingsView: View {
                         RoundedRectangle(cornerRadius: 10)
                             .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
                     )
+                    .onChange(of: showTrashModule) { _, isEnabled in
+                        mediaKeyManager.showTrashModule = isEnabled
+                        if !isEnabled {
+                            withAnimation {
+                                mediaKeyManager.showTrashIndicator = false
+                                mediaKeyManager.showFileDeletedIndicator = false
+                            }
+                            mediaKeyManager.trashAlertTriggered = false
+                        }
+                    }
                 }
                 .padding(.horizontal)
                 

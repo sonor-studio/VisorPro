@@ -202,6 +202,7 @@ extension MediaKeyManager {
     }
 
     func triggerRamOverlay() {
+        if !showSystemModule { return }
         let premiumKey = UserDefaults.standard.string(forKey: "PremiumLicenseKey") ?? ""
         if premiumKey.isEmpty { return }
 
@@ -222,7 +223,7 @@ extension MediaKeyManager {
                 self.overlayTriggerTimes["ram"] = Date()
             }
             
-                            self.scheduleOverlayHide(for: "cpu")
+            self.scheduleOverlayHide(for: "ram")
         }
         
         if self.showRamIndicator {
@@ -277,6 +278,7 @@ extension MediaKeyManager {
 
     
     func triggerCpuTempOverlay(temp: Double) {
+        if !showSystemModule { return }
         let premiumKey = UserDefaults.standard.string(forKey: "PremiumLicenseKey") ?? ""
         if premiumKey.isEmpty { return }
 
@@ -437,6 +439,7 @@ extension MediaKeyManager {
         case "date": triggerDateIndicator()
         case "wifi": triggerWiFiIndicator(ssid: relay.wiFiSSID, isConnected: relay.wiFiIsConnected)
         case "copy", "cut", "paste": 
+            guard enableClipboard else { return }
             withAnimation(.easeInOut(duration: 0.15)) {
                 self.showCopyIndicator = true
                 self.overlayTriggerTimes["copy"] = Date()
@@ -468,10 +471,13 @@ extension MediaKeyManager {
                 if let notif = relay.notificationHistory[overlayId] {
                     withAnimation(.easeInOut(duration: 0.15)) {
                         if overlayId.hasPrefix("bluetooth_") {
+                            guard self.enableBluetooth else { return }
                             if !self.activeBluetoothNotifications.contains(where: { $0.id == notif.id }) { self.activeBluetoothNotifications.append(notif) }
                         } else if overlayId.hasPrefix("peripheral_") {
+                            guard self.enablePeripheral else { return }
                             if !self.activePeripheralNotifications.contains(where: { $0.id == notif.id }) { self.activePeripheralNotifications.append(notif) }
                         } else if overlayId.hasPrefix("display_") {
+                            guard self.enableDisplay else { return }
                             if !self.activeDisplayNotifications.contains(where: { $0.id == notif.id }) { self.activeDisplayNotifications.append(notif) }
                         }
                         self.overlayTriggerTimes[overlayId] = Date()
@@ -480,10 +486,13 @@ extension MediaKeyManager {
                     self.scheduleOverlayHide(for: overlayId)
                 }
             } else if overlayId == "media" {
+                guard self.enableMediaNotification else { return }
                 withAnimation(.easeInOut) { self.showMediaIndicator = true }
                 self.overlayTriggerTimes["media"] = Date(); self.notifyOverlayStateChanged()
                 self.scheduleOverlayHide(for: "media")
             } else if overlayId == "smartRouting" {
+                let airpodsSettings = self.accessorySettings.first(where: { $0.key.lowercased().contains("airpods") })?.value
+                if let s = airpodsSettings, (!s.enableOverlay || !s.notifyOnSmartRouting) { return }
                 withAnimation(.easeInOut) { relay.showSmartRoutingIndicator = true }
                 self.overlayTriggerTimes["smartRouting"] = Date(); self.notifyOverlayStateChanged()
                 self.scheduleOverlayHide(for: "smartRouting")

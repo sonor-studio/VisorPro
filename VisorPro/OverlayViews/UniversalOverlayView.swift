@@ -327,9 +327,9 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
                 if systemRightAirPodsTrio != nil {
                     return max(customWidth, 260)
                 } else if hasTrailingItem {
-                    return max(customWidth, 200)
+                    return (customWidth == 260) ? 216 : customWidth
                 } else {
-                    return customWidth
+                    return (customWidth == 260) ? 208 : customWidth
                 }
             }()
             let resolvedHeight: CGFloat = hasTrailingItem ? 52 : min(customHeight, 52)

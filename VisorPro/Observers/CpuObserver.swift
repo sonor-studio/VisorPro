@@ -11,11 +11,17 @@ class CpuObserver: ObservableObject {
     
     // We will save the key that works on a given Mac here
     private var workingSensorKey: String? 
+    private var consecutiveReadFailures = 0
     
     // List of popular sensors. Apple Silicon first, then Intel chips
     private let sensorKeys = [
-        "Tp09", "Tp05", "Tp01", // M-Series (Apple Silicon)
-        "TC0P", "TC0D", "TC0E", "TC0F" // Intel (Proximity, Die, etc.)
+        // Apple Silicon (M1/M2/M3/M4) CPU clusters & cores
+        "Tp09", "Tp05", "Tp01", "Tp0D",
+        "Te05", "Te0S", "Te09",
+        "Tc0a", "Tc0b", "Tc0c", "Tc0d", "Tc0e", "Tc0f", "Tc0g", "Tc0h",
+        "Tg05", "Tg0D",
+        // Intel (Proximity, Die, Core, etc.)
+        "TC0P", "TC0D", "TC0E", "TC0F", "TC1C", "TC2C"
     ]
     
     private init() {
@@ -40,23 +46,34 @@ class CpuObserver: ObservableObject {
     }
     
     private func updateTemperature() {
+        guard UserDefaults.standard.object(forKey: "showSystemModule") as? Bool ?? true else { return }
+        guard MediaKeyManager.shared.showSystemModule else { return }
+        
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
-            var currentTemp = 45.0 // Default value in case of read error
+            var readTemp: Double? = nil
             
             do {
                 if let knownKey = self.workingSensorKey {
                     // If we already know which sensor works on this Mac, use it directly
                     let temp: Float = try SMCKit.shared.read(self.toFourCharCode(knownKey))
-                    currentTemp = Double(temp)
+                    let val = Double(temp)
+                    if val >= 15.0 && val <= 115.0 {
+                        readTemp = val
+                        self.consecutiveReadFailures = 0
+                    } else {
+                        self.consecutiveReadFailures += 1
+                    }
                 } else {
                     // First run: find a working sensor
                     for key in self.sensorKeys {
                         do {
                             let temp: Float = try SMCKit.shared.read(self.toFourCharCode(key))
-                            if temp > 10.0 { // Ensure the reading is reasonable (not 0.0)
+                            let val = Double(temp)
+                            if val >= 15.0 && val <= 115.0 {
                                 self.workingSensorKey = key
-                                currentTemp = Double(temp)
+                                readTemp = val
+                                self.consecutiveReadFailures = 0
                                 break
                             }
                         } catch {
@@ -66,12 +83,21 @@ class CpuObserver: ObservableObject {
                     }
                 }
             } catch {
-                self.workingSensorKey = nil // Reset key on failure so it searches again next time
+                self.consecutiveReadFailures += 1
             }
+            
+            if self.consecutiveReadFailures >= 3 {
+                self.workingSensorKey = nil
+                self.consecutiveReadFailures = 0
+            }
+            
+            // If the read failed, do not send a fake 45.0 fallback value!
+            // Sending a fake 45.0 causes false alert resets and rapid re-triggering.
+            guard let validTemp = readTemp else { return }
             
             // Update UI on main thread
             DispatchQueue.main.async {
-                MediaKeyManager.shared.triggerCpuTempOverlay(temp: currentTemp)
+                MediaKeyManager.shared.triggerCpuTempOverlay(temp: validTemp)
             }
             if OverlayStateRelay.shared.showCpuIndicator {
                 self.fetchTopProcesses()

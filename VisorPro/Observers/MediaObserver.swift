@@ -108,8 +108,11 @@ class MediaObserver {
                 try { const rate = d.valueForKey('kMRMediaRemoteNowPlayingInfoPlaybackRate'); if (rate && rate.js > 0) isPlaying = true; } catch(e){}
             }
             if (path && path.client) {
-                try { appName = path.client.displayName.js || ''; } catch(e){}
-                try { bundleId = path.client.parentApplicationBundleIdentifier.js || path.client.bundleIdentifier.js || ''; } catch(e){}
+                try { if (path.client.displayName) appName = path.client.displayName.js || ''; } catch(e){}
+                try { if (path.client.parentApplicationBundleIdentifier) bundleId = path.client.parentApplicationBundleIdentifier.js || ''; } catch(e){}
+                if (!bundleId) {
+                    try { if (path.client.bundleIdentifier) bundleId = path.client.bundleIdentifier.js || ''; } catch(e){}
+                }
             }
 
             lastTitle = title;
@@ -133,6 +136,7 @@ class MediaObserver {
 
         // 2. Real-time change observer loop
         while (true) {
+            $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.date());
             $.NSThread.sleepForTimeInterval(0.15);
 
             let title = '';
@@ -184,7 +188,7 @@ class MediaObserver {
 
     // MARK: - JSON Parser & Overlay Trigger
 
-    private func parseJSON(_ jsonString: String) {
+    private func parseJSON(_ jsonString: String, forceTrigger: Bool = false) {
         guard let data = jsonString.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
 
@@ -232,6 +236,7 @@ class MediaObserver {
                 else if lowerB.contains("edge") { effectiveAppName = "Microsoft Edge" }
                 else if lowerB.contains("firefox") { effectiveAppName = "Firefox" }
                 else if lowerB.contains("iina") { effectiveAppName = "IINA" }
+                else if lowerB == "com.apple.tv" || lowerB.contains("apple.tv") { effectiveAppName = "TV" }
             }
         }
 
@@ -298,6 +303,9 @@ class MediaObserver {
             shouldTrigger = true
         } else {
             mediaAction = isPlaying ? "resume" : "pause"
+            if forceTrigger && !cleanTitle.isEmpty {
+                shouldTrigger = true
+            }
         }
 
         if shouldTrigger {
@@ -389,7 +397,7 @@ class MediaObserver {
 
         let isBrowser = browserBundles.contains { lowerFront.contains($0) || $0.contains(lowerFront) }
         if !isBrowser {
-            return true
+            return hasVisibleWindow(pid: frontApp.processIdentifier)
         }
 
         // Web browsers: check if the frontmost window/tab title matches media keywords or track title
@@ -462,6 +470,25 @@ class MediaObserver {
         }
 
         return titles
+    }
+
+    private func hasVisibleWindow(pid: pid_t) -> Bool {
+        guard let windowList = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return true
+        }
+        for win in windowList {
+            guard let winPid = win[kCGWindowOwnerPID as String] as? pid_t, winPid == pid,
+                  let layer = win[kCGWindowLayer as String] as? Int, layer == 0 else {
+                continue
+            }
+            if let bounds = win[kCGWindowBounds as String] as? [String: Any],
+               let width = bounds["Width"] as? Double,
+               let height = bounds["Height"] as? Double,
+               width > 10, height > 10 {
+                return true
+            }
+        }
+        return false
     }
 
     // MARK: - Distributed Notifications (Spotify & Apple Music)
@@ -671,8 +698,11 @@ class MediaObserver {
                 try { const rate = d.valueForKey('kMRMediaRemoteNowPlayingInfoPlaybackRate'); if (rate && rate.js > 0) isPlaying = true; } catch(e){}
             }
             if (path && path.client) {
-                try { appName = path.client.displayName.js || ''; } catch(e){}
-                try { bundleId = path.client.parentApplicationBundleIdentifier.js || path.client.bundleIdentifier.js || ''; } catch(e){}
+                try { if (path.client.displayName) appName = path.client.displayName.js || ''; } catch(e){}
+                try { if (path.client.parentApplicationBundleIdentifier) bundleId = path.client.parentApplicationBundleIdentifier.js || ''; } catch(e){}
+                if (!bundleId) {
+                    try { if (path.client.bundleIdentifier) bundleId = path.client.bundleIdentifier.js || ''; } catch(e){}
+                }
             }
             const s = JSON.stringify({ isInitial: false, title, artist, album, duration, elapsed, isPlaying, appName, bundleId }) + '\\n';
             $.NSFileHandle.fileHandleWithStandardOutput.writeData($.NSString.alloc.initWithString(s).dataUsingEncoding($.NSUTF8StringEncoding));
@@ -685,7 +715,7 @@ class MediaObserver {
                 oneShot.waitUntilExit()
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
                 if let str = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !str.isEmpty {
-                    self?.parseJSON(str)
+                    self?.parseJSON(str, forceTrigger: triggerNotification)
                 }
             } catch {}
         }

@@ -366,9 +366,10 @@ struct UniversalSystemOverlayView: View {
                     )
                 } else {
                     ZStack {
-                        let contentMargin: CGFloat = 46.0
-                        let contentLeading: CGFloat = (icon != nil && !icon!.isEmpty) ? contentMargin : 16.0
-                        let contentTrailing: CGFloat = hasTrailing ? contentMargin : 16.0
+                        let hasRightAccessory = ((rightButtonIcon != nil && onRightButtonTap != nil) || rightRingValue != nil || rightAppBundleId != nil)
+                        let hasIcon = (icon != nil && !icon!.isEmpty)
+                        let contentLeading: CGFloat = hasIcon ? 56.0 : 20.0
+                        let contentTrailing: CGFloat = rightRingValue != nil ? 60.0 : (hasRightAccessory ? 56.0 : 20.0)
                         
                         // Centered Title & Subtitle OR AirPods Battery Trio
                         VStack(alignment: .center, spacing: 1.5) {

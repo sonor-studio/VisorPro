@@ -25,41 +25,26 @@ struct AirPodsModeOverlayView: View {
         }
     }
     
-    private var airPodsBatteryPercentage: Int? {
-        if overlayState.airpodsCurrentBattery > 0 {
-            return overlayState.airpodsCurrentBattery
-        }
-        let devName = overlayState.airpodsDeviceName
-        if let direct = overlayState.accessoryBatteryLevels[devName], direct > 0 {
-            return direct
-        }
-        let left = overlayState.airpodsLeftBattery
-        let right = overlayState.airpodsRightBattery
-        if left > 0 && right > 0 {
-            return (left + right) / 2
-        } else if left > 0 {
-            return left
-        } else if right > 0 {
-            return right
-        }
-        if let match = overlayState.accessoryBatteryLevels.first(where: { $0.key.lowercased().contains("airpod") && !$0.key.lowercased().contains("case") && $0.value > 0 }) {
-            return match.value
-        }
-        if overlayState.accessoryBatteryPercentage > 0 {
-            return overlayState.accessoryBatteryPercentage
-        }
-        return isPreview ? 91 : nil
-    }
-    
     var body: some View {
         let deviceName = overlayState.airpodsDeviceName.isEmpty ? "AirPods" : overlayState.airpodsDeviceName
         let modeText = textForMode(overlayState.airPodsModeValue)
         let modeIcon = iconForMode(overlayState.airPodsModeValue)
         let isSystem = MediaKeyManager.shared.effectiveOverlayStyle == "system"
-        let batPct = airPodsBatteryPercentage
+        
+        let hasPrevious = (isPreview || overlayState.previousAirPodsModeValue != nil)
+        let revertAction: () -> Void = {
+            guard !overlayState.isChangingAirPodsMode else { return }
+            if let prevMode = overlayState.previousAirPodsModeValue {
+                mediaKeyManager.setAirPodsMode(prevMode)
+            } else if isPreview {
+                let current = overlayState.airPodsModeValue
+                let next = current == 2 ? 3 : 2
+                mediaKeyManager.setAirPodsMode(next)
+            }
+        }
         
         return UniversalOverlayView(
-            isPreview: false,
+            isPreview: isPreview,
             isExpanded: $isExpanded,
             showProgressBar: true,
             hasTimeoutProgress: true,
@@ -68,27 +53,16 @@ struct AirPodsModeOverlayView: View {
             fillCenter: false,
             isMuted: false,
             customWidth: isSystem ? 216 : 260,
-            onRightTap: overlayState.previousAirPodsModeValue != nil ? {
-                guard !overlayState.isChangingAirPodsMode else { return }
-                if let prevMode = overlayState.previousAirPodsModeValue {
-                    mediaKeyManager.setAirPodsMode(prevMode)
-                }
-            } : nil,
-            onSimpleTap: overlayState.previousAirPodsModeValue != nil ? {
-                guard !overlayState.isChangingAirPodsMode else { return }
-                if let prevMode = overlayState.previousAirPodsModeValue {
-                    mediaKeyManager.setAirPodsMode(prevMode)
-                }
-            } : nil,
+            onRightTap: hasPrevious ? revertAction : nil,
+            onSimpleTap: hasPrevious ? revertAction : nil,
             isExpandable: settings.allowExpansion,
             keepAliveId: "airpodsMode",
             minimalText: modeText,
             minimalIcon: modeIcon,
             systemTitle: deviceName,
             systemSubtitle: modeText,
-            systemRightRingValue: batPct,
-            systemRightRingProgress: batPct != nil ? (Double(batPct!) / 100.0) : nil,
-            systemRightRingColor: batPct != nil ? Color.batteryLevelColor(for: batPct!) : nil,
+            systemRightButtonIcon: hasPrevious ? "arrow.uturn.backward" : nil,
+            systemOnRightButtonTap: hasPrevious ? revertAction : nil,
             baseContent: {
                 HStack(alignment: .center, spacing: 12) {
                     iconViewForMode(overlayState.airPodsModeValue, size: 18, color: overlayState.airPodsModeValue == 1 ? .secondary : .primary)
@@ -108,7 +82,7 @@ struct AirPodsModeOverlayView: View {
                     
                     Spacer(minLength: 0)
                     
-                    if overlayState.previousAirPodsModeValue != nil {
+                    if hasPrevious {
                         ZStack {
                             Circle()
                                 .fill(Color.primary.opacity(0.1))

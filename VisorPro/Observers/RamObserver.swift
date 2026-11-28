@@ -34,10 +34,9 @@ class RamObserver: ObservableObject {
     }
     
     private func tick() {
-        let isVisible = OverlayStateRelay.shared.showRamIndicator
-        if isVisible || tickCount % 3 == 0 {
-            updateRamUsage()
-        }
+        guard UserDefaults.standard.object(forKey: "showSystemModule") as? Bool ?? true else { return }
+        guard MediaKeyManager.shared.showSystemModule else { return }
+        updateRamUsage()
         tickCount += 1
     }
     
@@ -57,15 +56,20 @@ class RamObserver: ObservableObject {
         
         if result == KERN_SUCCESS {
             let total = Double(ProcessInfo.processInfo.physicalMemory)
-            let free = Double(stats.free_count) * Double(vm_page_size)
-            let cached = Double(stats.external_page_count + stats.purgeable_count) * Double(vm_page_size)
-            let used = total - free - cached
-            let percent = (used / total) * 100.0
+            let pageSize = Double(vm_page_size)
             
+            // Evaluates total memory minus free pages and cached files,
+            // accurately matching macOS Activity Monitor (including kernel & GPU unified allocations):
+            let free = Double(stats.free_count) * pageSize
+            let cached = Double(stats.external_page_count + stats.purgeable_count) * pageSize
+            let used = total - free - cached
+            let percent = min(100.0, max(0.0, (used / total) * 100.0))
             
             DispatchQueue.main.async {
                 self.usedRamGB = used / (1024 * 1024 * 1024)
                 self.ramUsagePercent = percent
+                
+                print(String(format: "[VisorPro RAM] Used: %.2f GB / %.2f GB (%.1f%%)", self.usedRamGB, self.totalRamGB, percent))
                 
                 // Sync with MediaKeyManager
                 MediaKeyManager.shared.ramUsagePercent = percent
@@ -83,12 +87,11 @@ class RamObserver: ObservableObject {
                 
                 let threshold = MediaKeyManager.shared.highRamThreshold
                 
-                // Allow triggering if rounded percent is at least threshold
-                if percent >= threshold || abs(percent - threshold) < 0.5 {
+                // Trigger only if percent is actually at or above threshold
+                if percent >= threshold {
                     if !self.hasTriggeredAlert {
                         self.hasTriggeredAlert = true
                         MediaKeyManager.shared.triggerRamOverlay()
-                    } else {
                     }
                 } else if percent <= (threshold - 5.0) {
                     if self.hasTriggeredAlert {

@@ -38,6 +38,8 @@ class TrashObserver: ObservableObject {
     }
     
     private func tick() {
+        guard UserDefaults.standard.object(forKey: "showTrashModule") as? Bool ?? true else { return }
+        guard MediaKeyManager.shared.showTrashModule else { return }
         tickCount += 1
         checkQueue.async {
             self.checkForDeletedFiles()

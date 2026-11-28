@@ -437,7 +437,10 @@ class MediaKeyManager: ObservableObject {
         didSet {
             UserDefaults.standard.set(enableVolume, forKey: "enableVolume")
             setupMediaKeyTap()
-            if !enableVolume { withAnimation { self.showVolumeIndicator = false } }
+            if !enableVolume {
+                withAnimation { self.showVolumeIndicator = false }
+                self.notifyOverlayStateChanged()
+            }
         }
     }
     
@@ -448,7 +451,10 @@ class MediaKeyManager: ObservableObject {
         didSet {
             UserDefaults.standard.set(enableBrightness, forKey: "enableBrightness")
             setupMediaKeyTap()
-            if !enableBrightness { withAnimation { self.showBrightnessIndicator = false } }
+            if !enableBrightness {
+                withAnimation { self.showBrightnessIndicator = false }
+                self.notifyOverlayStateChanged()
+            }
         }
     }
     
@@ -464,14 +470,22 @@ class MediaKeyManager: ObservableObject {
         didSet {
             UserDefaults.standard.set(enableKeyboardBrightness, forKey: "enableKeyboardBrightness")
             setupMediaKeyTap()
-            if !enableKeyboardBrightness { withAnimation { self.showKeyboardBrightnessIndicator = false } }
+            if !enableKeyboardBrightness {
+                withAnimation { self.showKeyboardBrightnessIndicator = false }
+                self.notifyOverlayStateChanged()
+            }
         }
     }
     @Published var enableBattery: Bool = UserDefaults.standard.object(forKey: "enableBattery") as? Bool ?? true {
         didSet { 
             UserDefaults.standard.set(enableBattery, forKey: "enableBattery")
             if !enableBattery {
-                withAnimation { self.showLowBatteryWarning = false; self.showChargingStatus = false }
+                withAnimation {
+                    self.showLowBatteryWarning = false
+                    self.showChargingStatus = false
+                    self.showUnpluggedStatus = false
+                }
+                self.notifyOverlayStateChanged()
                 PowerChimeManager.enableChargingSound()
             } else {
                 PowerChimeManager.disableChargingSound()
@@ -481,20 +495,38 @@ class MediaKeyManager: ObservableObject {
     @Published var enableKeyboard: Bool = UserDefaults.standard.object(forKey: "enableKeyboard") as? Bool ?? true {
         didSet { 
             UserDefaults.standard.set(enableKeyboard, forKey: "enableKeyboard")
-            if !enableKeyboard { withAnimation { self.showCapsLockIndicator = false; self.showLanguageIndicator = false } }
+            if !enableKeyboard {
+                withAnimation {
+                    self.showCapsLockIndicator = false
+                    self.showLanguageIndicator = false
+                }
+                self.notifyOverlayStateChanged()
+            }
         }
     }
     
     @Published var enableClipboard: Bool = UserDefaults.standard.object(forKey: "enableClipboard") as? Bool ?? true {
         didSet { 
             UserDefaults.standard.set(enableClipboard, forKey: "enableClipboard")
-            if !enableClipboard { withAnimation { self.showCopyIndicator = false } }
+            if !enableClipboard {
+                withAnimation { self.showCopyIndicator = false }
+                self.notifyOverlayStateChanged()
+            }
         }
     }
     @Published var enableBluetooth: Bool = UserDefaults.standard.object(forKey: "enableBluetooth") as? Bool ?? false {
         didSet { 
             UserDefaults.standard.set(enableBluetooth, forKey: "enableBluetooth")
-            if !enableBluetooth { withAnimation { self.activeBluetoothNotifications.removeAll() } }
+            if !enableBluetooth {
+                withAnimation {
+                    self.activeBluetoothNotifications.removeAll()
+                    self.showAccessoryBatteryIndicator = false
+                    self.showAirpodsGroupBatteryIndicator = false
+                    OverlayStateRelay.shared.showSmartRoutingIndicator = false
+                    OverlayStateRelay.shared.showAirPodsModeIndicator = false
+                }
+                self.notifyOverlayStateChanged()
+            }
         }
     }
     
@@ -513,14 +545,20 @@ class MediaKeyManager: ObservableObject {
     @Published var enableWiFi: Bool = UserDefaults.standard.object(forKey: "enableWiFi") as? Bool ?? false {
         didSet { 
             UserDefaults.standard.set(enableWiFi, forKey: "enableWiFi")
-            if !enableWiFi { withAnimation { self.showWiFiIndicator = false } }
+            if !enableWiFi {
+                withAnimation { self.showWiFiIndicator = false }
+                self.notifyOverlayStateChanged()
+            }
         }
     }
     
     @Published var enableDate: Bool = UserDefaults.standard.object(forKey: "enableDate") as? Bool ?? false {
         didSet {
             UserDefaults.standard.set(enableDate, forKey: "enableDate")
-            if !enableDate { withAnimation { self.showDateIndicator = false } }
+            if !enableDate {
+                withAnimation { self.showDateIndicator = false }
+                self.notifyOverlayStateChanged()
+            }
         }
     }
     
@@ -903,6 +941,19 @@ class MediaKeyManager: ObservableObject {
         get { OverlayStateRelay.shared.fanEventId }
         set { OverlayStateRelay.shared.fanEventId = newValue }
     }
+    // System Module
+    @AppStorage("showSystemModule") var showSystemModule: Bool = true {
+        didSet {
+            if !showSystemModule {
+                withAnimation {
+                    self.showRamIndicator = false
+                    self.showCpuIndicator = false
+                }
+                self.cpuAlertTriggered = false
+                RamObserver.shared.resetAlertFlag()
+            }
+        }
+    }
     // CPU Monitoring
     @AppStorage("colorOnHighCpuTemp") var colorOnHighCpuTemp: String = "Red"
     @Published var notifyOnHighCpuTemp: Bool = UserDefaults.standard.object(forKey: "notifyOnHighCpuTemp") as? Bool ?? false {
@@ -1034,7 +1085,18 @@ class MediaKeyManager: ObservableObject {
         set { OverlayStateRelay.shared.lastDeletedFileURL = newValue }
     }
     
-    @AppStorage("showTrashModule") var showTrashModule: Bool = true
+    @Published var showTrashModule: Bool = UserDefaults.standard.object(forKey: "showTrashModule") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(showTrashModule, forKey: "showTrashModule")
+            if !showTrashModule {
+                withAnimation {
+                    self.showTrashIndicator = false
+                    self.showFileDeletedIndicator = false
+                }
+                self.notifyOverlayStateChanged()
+            }
+        }
+    }
     @AppStorage("notifyOnFileDeleted") var notifyOnFileDeleted: Bool = true
     @AppStorage("soundOnFileDeleted") var soundOnFileDeleted: String = "None"
     @AppStorage("fileDeletedOverlayPosition") var fileDeletedOverlayPosition: String = "bottomRight"
@@ -1336,7 +1398,13 @@ class MediaKeyManager: ObservableObject {
     
     // Multimedia
     @Published var enableMediaNotification: Bool = UserDefaults.standard.object(forKey: "enableMediaNotification") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(enableMediaNotification, forKey: "enableMediaNotification") }
+        didSet {
+            UserDefaults.standard.set(enableMediaNotification, forKey: "enableMediaNotification")
+            if !enableMediaNotification {
+                withAnimation { self.showMediaIndicator = false }
+                self.notifyOverlayStateChanged()
+            }
+        }
     }
     var showMediaIndicator: Bool {
         get { OverlayStateRelay.shared.showMediaIndicator }
@@ -1399,7 +1467,10 @@ class MediaKeyManager: ObservableObject {
     @Published var enableTheme: Bool = UserDefaults.standard.object(forKey: "enableTheme") as? Bool ?? true {
         didSet { 
             UserDefaults.standard.set(enableTheme, forKey: "enableTheme")
-            if !enableTheme { withAnimation { self.showThemeIndicator = false } }
+            if !enableTheme {
+                withAnimation { self.showThemeIndicator = false }
+                self.notifyOverlayStateChanged()
+            }
         }
     }
     @Published var notifyOnThemeDark: Bool = UserDefaults.standard.object(forKey: "notifyOnThemeDark") as? Bool ?? true {
@@ -1440,7 +1511,8 @@ class MediaKeyManager: ObservableObject {
                 focusReminderTimer = nil
                 isFocusReminder = false
                 isFocusModeActive = false
-                showFocusIndicator = false
+                withAnimation { self.showFocusIndicator = false }
+                self.notifyOverlayStateChanged()
             } else {
                 updateFocusReminderTimer()
             }
@@ -1533,7 +1605,10 @@ class MediaKeyManager: ObservableObject {
     @Published var enablePrivacy: Bool = UserDefaults.standard.object(forKey: "enablePrivacy") as? Bool ?? false {
         didSet { 
             UserDefaults.standard.set(enablePrivacy, forKey: "enablePrivacy")
-            if !enablePrivacy { withAnimation { self.showMicIndicator = false; self.showCameraIndicator = false; self.showLocationIndicator = false } }
+            if !enablePrivacy {
+                withAnimation { self.showMicIndicator = false; self.showCameraIndicator = false; self.showLocationIndicator = false }
+                self.notifyOverlayStateChanged()
+            }
             updateMicMuteReminderState()
         }
     }
@@ -1730,7 +1805,13 @@ class MediaKeyManager: ObservableObject {
     
     // Peripherals
     @Published var enablePeripheral: Bool = UserDefaults.standard.object(forKey: "enablePeripheral") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(enablePeripheral, forKey: "enablePeripheral") }
+        didSet {
+            UserDefaults.standard.set(enablePeripheral, forKey: "enablePeripheral")
+            if !enablePeripheral {
+                withAnimation { self.activePeripheralNotifications.removeAll() }
+                self.notifyOverlayStateChanged()
+            }
+        }
     }
     @Published var notifyOnPeripheralConnect: Bool = UserDefaults.standard.object(forKey: "notifyOnPeripheralConnect") as? Bool ?? true {
         didSet { UserDefaults.standard.set(notifyOnPeripheralConnect, forKey: "notifyOnPeripheralConnect") }
@@ -1758,7 +1839,13 @@ class MediaKeyManager: ObservableObject {
     
     // Displays
     @Published var enableDisplay: Bool = UserDefaults.standard.object(forKey: "enableDisplay") as? Bool ?? false {
-        didSet { UserDefaults.standard.set(enableDisplay, forKey: "enableDisplay") }
+        didSet {
+            UserDefaults.standard.set(enableDisplay, forKey: "enableDisplay")
+            if !enableDisplay {
+                withAnimation { self.activeDisplayNotifications.removeAll() }
+                self.notifyOverlayStateChanged()
+            }
+        }
     }
     @Published var notifyOnDisplayConnect: Bool = UserDefaults.standard.object(forKey: "notifyOnDisplayConnect") as? Bool ?? true {
         didSet { UserDefaults.standard.set(notifyOnDisplayConnect, forKey: "notifyOnDisplayConnect") }
@@ -1792,6 +1879,25 @@ class MediaKeyManager: ObservableObject {
         didSet {
             if let encoded = try? JSONEncoder().encode(accessorySettings) {
                 UserDefaults.standard.set(encoded, forKey: "accessorySettings")
+            }
+            var didDismiss = false
+            for (name, settings) in accessorySettings where !settings.enableOverlay {
+                let lowerName = name.lowercased()
+                withAnimation {
+                    self.activeBluetoothNotifications.removeAll { $0.deviceName.lowercased() == lowerName || $0.deviceName.lowercased().contains(lowerName) }
+                    if self.accessoryBatteryDeviceName.lowercased().contains(lowerName) {
+                        self.showAccessoryBatteryIndicator = false
+                    }
+                    if lowerName.contains("airpod") {
+                        self.showAirpodsGroupBatteryIndicator = false
+                        OverlayStateRelay.shared.showAirPodsModeIndicator = false
+                        OverlayStateRelay.shared.showSmartRoutingIndicator = false
+                    }
+                }
+                didDismiss = true
+            }
+            if didDismiss {
+                self.notifyOverlayStateChanged()
             }
         }
     }
@@ -2618,14 +2724,16 @@ class MediaKeyManager: ObservableObject {
         self.mediaBundleId = bundleId
         
         var finalTrigger = triggerNotification
-        if finalTrigger {
+        if !enableMediaNotification {
+            finalTrigger = false
+        } else if finalTrigger {
             if mediaAction == "start" && !notifyMediaStart { finalTrigger = false }
             if mediaAction == "pause" && !notifyMediaPause { finalTrigger = false }
             if mediaAction == "resume" && !notifyMediaResume { finalTrigger = false }
             if mediaAction == "end" && !notifyMediaEnd { finalTrigger = false }
         }
         
-        if finalTrigger {
+        if finalTrigger && enableMediaNotification {
             if mediaAction == "start" { playNotificationSound(named: soundMediaStart) }
             else if mediaAction == "pause" { playNotificationSound(named: soundMediaPause) }
             else if mediaAction == "resume" { playNotificationSound(named: soundMediaResume) }

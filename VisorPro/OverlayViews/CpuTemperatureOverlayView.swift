@@ -31,6 +31,7 @@ struct CpuTemperatureOverlayView: View {
             barColor: barColor,
             fillCenter: false,
             isMuted: false,
+            customWidth: (mediaKeyManager.effectiveOverlayStyle == "system") ? 216 : 260,
             supportDragGesture: false,
             onSimpleTap: {
                 if !isPreview {
