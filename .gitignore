@@ -10,3 +10,4 @@ SMCKit/.swiftpm/
 xcuserdata/
 build/
 trailer/
+.remotion/
