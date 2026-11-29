@@ -9,6 +9,4 @@ scripts/
 SMCKit/.swiftpm/
 xcuserdata/
 build/
-trailer/node_modules/
-trailer/out/
-trailer/.remotion/
+trailer/
