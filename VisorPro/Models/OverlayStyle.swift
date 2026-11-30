@@ -43,4 +43,15 @@ enum OverlayStyle: String, CaseIterable, Identifiable {
             return raw
         }
     }
+
+    /// Resolves the effective runtime style for a specific overlay type.
+    /// Surveys only support interactive Default and Liquid Glass ("capsule") styles;
+    /// non-interactive styles like System or Classic fall back to Default.
+    static func effectiveStyle(for raw: String, overlayType: OverlayType) -> String {
+        let base = effectiveStyle(for: raw)
+        if overlayType == .survey, base != "default", base != "capsule" {
+            return "default"
+        }
+        return base
+    }
 }

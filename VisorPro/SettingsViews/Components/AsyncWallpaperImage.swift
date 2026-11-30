@@ -4,28 +4,34 @@ struct AsyncWallpaperImage: View {
     let path: String
     @State private var image: NSImage?
     static var cache: [String: NSImage] = [:]
-    
+
+    init(path: String) {
+        self.path = path
+        _image = State(initialValue: Self.cache[path])
+    }
+
     var body: some View {
-        Group {
-            if let img = image {
-                GeometryReader { geo in
-                    Image(nsImage: img)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .clipped()
+        Rectangle()
+            .fill(Color.clear)
+            .background(
+                Group {
+                    if let img = image {
+                        Image(nsImage: img)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        Color.gray.opacity(0.2)
+                            .overlay(ProgressView().scaleEffect(0.5))
+                    }
                 }
-            } else {
-                Color.gray.opacity(0.2)
-                    .overlay(ProgressView().scaleEffect(0.5))
+            )
+            .clipped()
+            .onAppear {
+                load()
             }
-        }
-        .onAppear {
-            load()
-        }
-        .onDisappear {
-            image = nil
-        }
+            .onDisappear {
+                image = nil
+            }
     }
     
     private func load() {

@@ -2,45 +2,43 @@ import SwiftUI
 
 struct PreviewBackgroundView: View {
     @AppStorage("previewBackgroundStyle") private var previewBackgroundStyle = "gradient"
-    @State private var wallpaperImage: NSImage?
-    @State private var wallpaperColor: NSColor?
+    @State private var wallpaperImage: NSImage? = WallpaperHelper.cachedWallpaper
+    @State private var wallpaperColor: NSColor? = WallpaperHelper.cachedColor
     @Environment(\.colorScheme) var colorScheme
     
     var minHeight: CGFloat = 180
     var fullBleed: Bool = false
+    var updateRelayLuminance: Bool = true
     
     var body: some View {
         Group {
             if previewBackgroundStyle.starts(with: "builtin:") {
                 let path = String(previewBackgroundStyle.dropFirst(8))
-                Color.clear.frame(minHeight: minHeight).overlay(
-                    AsyncWallpaperImage(path: path)
-                ).clipped()
-                .modifier(OptionalCornerRadius(apply: !fullBleed, radius: 16))
+                Rectangle()
+                    .fill(Color.clear)
+                    .frame(minHeight: minHeight)
+                    .background(AsyncWallpaperImage(path: path))
+                    .clipped()
+                    .modifier(OptionalCornerRadius(apply: !fullBleed, radius: 16))
             } else if previewBackgroundStyle == "wallpaper" {
-                if let img = wallpaperImage {
-                    Color.clear
-                        .frame(minHeight: minHeight)
-                        .overlay(
-                            GeometryReader { geo in
+                Rectangle()
+                    .fill(Color.clear)
+                    .frame(minHeight: minHeight)
+                    .background(
+                        Group {
+                            if let img = wallpaperImage {
                                 Image(nsImage: img)
                                     .resizable()
                                     .scaledToFill()
-                                    .frame(width: geo.size.width, height: geo.size.height)
-                                    .clipped()
+                            } else if let color = wallpaperColor {
+                                Color(nsColor: color)
+                            } else {
+                                Color.black
                             }
-                        )
-                        .clipped()
-                        .modifier(OptionalCornerRadius(apply: !fullBleed, radius: 16))
-                } else if let color = wallpaperColor {
-                    Color(nsColor: color)
-                        .frame(minHeight: minHeight)
-                        .modifier(OptionalCornerRadius(apply: !fullBleed, radius: 16))
-                } else {
-                    Color.black
-                        .frame(minHeight: minHeight)
-                        .modifier(OptionalCornerRadius(apply: !fullBleed, radius: 16))
-                }
+                        }
+                    )
+                    .clipped()
+                    .modifier(OptionalCornerRadius(apply: !fullBleed, radius: 16))
             } else {
                 Color.clear
                     .background(.ultraThinMaterial)
@@ -78,6 +76,7 @@ struct PreviewBackgroundView: View {
     }
     
     private func updateLuminance(for style: String) {
+        guard updateRelayLuminance else { return }
         if style.starts(with: "builtin:") {
             let path = String(style.dropFirst(8))
             Task.detached(priority: .userInitiated) {
@@ -111,6 +110,16 @@ struct PreviewBackgroundView: View {
     }
     
     private func loadWallpaper() {
+        if let cached = WallpaperHelper.cachedWallpaper {
+            self.wallpaperImage = cached
+            self.updateLuminance(for: self.previewBackgroundStyle)
+            return
+        } else if let cachedCol = WallpaperHelper.cachedColor {
+            self.wallpaperColor = cachedCol
+            self.updateLuminance(for: self.previewBackgroundStyle)
+            return
+        }
+
         Task { @MainActor in
             if let cached = WallpaperHelper.cachedWallpaper {
                 self.wallpaperImage = cached

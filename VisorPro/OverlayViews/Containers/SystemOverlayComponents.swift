@@ -1,0 +1,55 @@
+import SwiftUI
+
+// MARK: - System Glass Background Modifier (macOS < 26 fallback)
+/// Fallback material for macOS < 26 where GlassEffectContainer is not available.
+/// On macOS 26+, the System overlay is wrapped directly in GlassEffectContainer
+/// and the child uses .glassEffect(.clear) — this modifier is not applied there.
+struct SystemGlassBackgroundModifier: ViewModifier {
+    var isPreview: Bool = false
+    @Environment(\.colorScheme) var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .background(AlwaysActiveVisualEffectView(material: .popover, blendingMode: .behindWindow).clipShape(Capsule()))
+    }
+}
+
+// MARK: - System Segmented Slider Bar
+/// Continuous active bar masked by 16 discrete segments, allowing perfectly smooth sub-pixel sliding animations (e.g. smoothly sliding to 0 upon mute).
+struct SystemSegmentedSliderBar: View, Animatable {
+    var progress: CGFloat
+    var activeColor: Color
+    var inactiveColor: Color
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        let totalSteps = 16
+        let trackWidth: CGFloat = 214.5
+        let trackHeight: CGFloat = 4.0
+        let activeWidth = max(0, min(trackWidth, trackWidth * progress))
+
+        ZStack(alignment: .leading) {
+            Rectangle()
+                .fill(Color.black.opacity(0.35))
+            Rectangle()
+                .fill(inactiveColor)
+            Rectangle()
+                .fill(activeColor)
+                .frame(width: activeWidth)
+        }
+        .frame(width: trackWidth, height: trackHeight)
+        .mask(
+            HStack(spacing: 1.5) {
+                ForEach(0..<totalSteps, id: \.self) { _ in
+                    Rectangle()
+                        .frame(width: 12.0, height: trackHeight)
+                }
+            }
+        )
+        .clipShape(Capsule())
+    }
+}

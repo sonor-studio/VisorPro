@@ -7,11 +7,7 @@ public extension SMCKit {
 
 public struct SMCKitSharedWrapper {
     public init() {
-        do {
-            try SMCKit.open()
-        } catch {
-            print("SMCKit.open() failed: \(error)")
-        }
+        try? SMCKit.open()
     }
     
     public func read(_ key: UInt32) throws -> Float {

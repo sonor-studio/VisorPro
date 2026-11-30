@@ -12,7 +12,6 @@ import TelemetryClient
 //  Created by MacBook on 18/07/2026.
 //
 
-import Combine
 let trustedAtLaunchGlobal = checkAXIsProcessTrustedReliably()
 
 func checkAXIsProcessTrustedReliably() -> Bool {
@@ -25,12 +24,8 @@ struct VisorProApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     
     init() {
-        
         NativeOverlayDismisser.shared.start()
         UserDefaultsMigrator.migrate()
-        NSSetUncaughtExceptionHandler { exception in
-            fflush(stdout)
-        }
     }
     
     @Environment(\.openWindow) private var openWindow
@@ -300,32 +295,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     
     func windowWillClose(_ notification: Notification) {
         if let closingWindow = notification.object as? NSWindow, closingWindow == customDashboardWindow {
+            closingWindow.contentView = nil
             self.customDashboardWindow = nil
             if NSApp.activationPolicy() != .accessory {
                 NSApp.setActivationPolicy(.accessory)
             }
-        }
-    }
-}
-
-extension String {
-    func appendLineToURL(fileURL: URL) throws {
-        try (self + "\n").appendToURL(fileURL: fileURL)
-    }
-    func appendToURL(fileURL: URL) throws {
-        let data = self.data(using: String.Encoding.utf8)!
-        try data.append(fileURL: fileURL)
-    }
-}
-
-extension Data {
-    func append(fileURL: URL) throws {
-        if let fileHandle = FileHandle(forWritingAtPath: fileURL.path) {
-            defer { fileHandle.closeFile() }
-            fileHandle.seekToEndOfFile()
-            fileHandle.write(self)
-        } else {
-            try write(to: fileURL, options: .atomic)
         }
     }
 }

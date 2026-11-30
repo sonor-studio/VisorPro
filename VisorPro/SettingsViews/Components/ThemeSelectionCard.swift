@@ -22,8 +22,9 @@ struct ThemeSelectionCard: View {
         Button(action: action) {
             VStack(spacing: 0) {
                 ZStack {
-                    PreviewBackgroundView(minHeight: 100)
+                    PreviewBackgroundView(minHeight: 100, fullBleed: true, updateRelayLuminance: false)
                         .environment(\.colorScheme, oppositeScheme)
+                        .frame(maxWidth: .infinity)
                         .frame(height: 100)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     
@@ -35,7 +36,7 @@ struct ThemeSelectionCard: View {
                         barColor: .clear,
                         fillCenter: false,
                         isMuted: false,
-                        customWidth: 160,
+                        customWidth: 145,
                         customHeight: 46,
                         supportDragGesture: false,
                         onDrag: nil,
