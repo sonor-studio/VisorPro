@@ -124,23 +124,31 @@ class AirPodsBatteryManager: ObservableObject {
             // Check for in-ear state changes explicitly
             if line.contains("Setting inEarStateUnified") {
                 guard isLineForPairedAirPods(line) else { continue }
-                lastInEarEventTime = Date()
+                let now = Date()
                 if line.contains("-> InEar") {
-                    lastConnectionLogTime = Date()
-                    if !isAnyInEar {
-                        isAnyInEar = true
-                        MediaKeyManager.shared.dismissAirpodsGroupBatteryIndicator()
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                            if self.isAnyAirPodsConnectedToMac() {
-                                // Fallback: if native banner doesn't show (e.g. physical connect via BT menu), this will trigger it.
-                                // If native banner DOES show, NativeOverlayDismisser triggers first and bluetoothConnectionStateByDevice ignores this one.
-                                MediaKeyManager.shared.triggerBluetoothIndicator(deviceName: self.getCustomAirPodsName(), deviceAddress: "AIRPODS_CONNECTION", isConnected: true)
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self = self else { return }
+                        self.lastInEarEventTime = now
+                        self.lastConnectionLogTime = now
+                        if !self.isAnyInEar {
+                            self.isAnyInEar = true
+                            MediaKeyManager.shared.dismissAirpodsGroupBatteryIndicator()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                if self.isAnyAirPodsConnectedToMac() {
+                                    // Fallback: if native banner doesn't show (e.g. physical connect via BT menu), this will trigger it.
+                                    // If native banner DOES show, NativeOverlayDismisser triggers first and bluetoothConnectionStateByDevice ignores this one.
+                                    MediaKeyManager.shared.triggerBluetoothIndicator(deviceName: self.getCustomAirPodsName(), deviceAddress: "AIRPODS_CONNECTION", isConnected: true)
+                                }
                             }
                         }
                     }
                 } else if line.contains("InEar ->") {
-                    isAnyInEar = false
-                    MediaKeyManager.shared.triggerBluetoothIndicator(deviceName: self.getCustomAirPodsName(), deviceAddress: "AIRPODS_CONNECTION", isConnected: false)
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self = self else { return }
+                        self.lastInEarEventTime = now
+                        self.isAnyInEar = false
+                        MediaKeyManager.shared.triggerBluetoothIndicator(deviceName: self.getCustomAirPodsName(), deviceAddress: "AIRPODS_CONNECTION", isConnected: false)
+                    }
                 }
             }
             

@@ -299,7 +299,7 @@ final class NativeOverlayDismisser {
             isListeningModeByText
         
         let isSmartRouting = nestedIdentifiers.contains("smart-routing-system-banner") || identifier == "smart-routing-system-banner"
-        let isBluetooth = !isListeningMode && (isSmartRouting || nestedIdentifiers.contains(where: { $0.contains("accessory") }) || identifier.contains("accessory-system-banner") || isShapeMatchEmptyBluetooth)
+        let isBluetooth = !isListeningMode && !isFocus && (isSmartRouting || nestedIdentifiers.contains(where: { $0.contains("accessory") }) || identifier.contains("accessory-system-banner") || isShapeMatchEmptyBluetooth)
         
         if isSmartRouting || isBluetooth {
             let isStructurallySmartRouting = hasUndoButton(element: element)
@@ -324,23 +324,22 @@ final class NativeOverlayDismisser {
             } else if !isListeningMode {
                 // Connection or accessory status banner
                 MediaKeyManager.shared.lastSmartRoutingActionTime = Date() // Suppress volume overlay since audio is coming back to Mac
-                let deviceName = texts.first(where: { !$0.isEmpty && Int($0.replacingOccurrences(of: "%", with: "")) == nil && !$0.lowercased().contains("connected") }) ?? "AirPods"
-                
-                let isAppleHeadphone = deviceName.lowercased().contains("airpods") || deviceName.lowercased().contains("beats") || deviceName.lowercased().contains("pro") || deviceName.lowercased().contains("max")
+                let rawCandidate = texts.first(where: { !$0.isEmpty && Int($0.replacingOccurrences(of: "%", with: "")) == nil && !$0.lowercased().contains("connected") }) ?? ""
+                let deviceName = rawCandidate.replacingOccurrences(of: "’", with: "'").trimmingCharacters(in: .whitespacesAndNewlines)
+                let lowerName = deviceName.lowercased()
+                let isAppleHeadphone = lowerName.contains("airpods") || lowerName.contains("beats") || lowerName.contains("pro") || lowerName.contains("max")
                 let timeSinceConnectionLog = Date().timeIntervalSince(AirPodsBatteryManager.shared.lastConnectionLogTime)
                 let isCriticallyLowBattery = (detectedBatteryLevel ?? 100) <= 20
                 
                 // Only trigger Bluetooth Connection overlay if there was an ACTUAL recent connection event!
                 // Apple logs `SmartRouting posting device` or `Setting inEarStateUnified -> InEar` when connecting.
                 // If timeSinceConnectionLog > 4.0, it is NOT a connection event (it could be a mode change or status alert).
-                if isAppleHeadphone {
+                if isAppleHeadphone && MediaKeyManager.isValidBluetoothDeviceName(deviceName) {
                     if isCriticallyLowBattery && timeSinceConnectionLog > 20.0 {
                         // Low battery alert: swallow without showing connection overlay
                     } else if timeSinceConnectionLog <= 4.0 {
                         MediaKeyManager.shared.triggerBluetoothIndicator(deviceName: deviceName, deviceAddress: "AIRPODS_CONNECTION", isConnected: true)
                     }
-                } else if !isAmbiguousControlCenterBanner {
-                    MediaKeyManager.shared.triggerBluetoothIndicator(deviceName: deviceName, deviceAddress: "BLUETOOTH_CONNECTION", isConnected: true)
                 }
             }
         }

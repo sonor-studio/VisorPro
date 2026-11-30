@@ -83,7 +83,7 @@ struct AirPodsGroupBatteryOverlayView: View {
                 systemRightAirPodsTrio: airPodsTrio,
             baseContent: {
                 VStack(spacing: 8) {
-                    Text(overlayState.airpodsDeviceName)
+                    Text(isPreview ? "AirPods" : overlayState.airpodsDeviceName)
                         .font(.system(size: 13, weight: .bold, design: .rounded))
                         .foregroundColor(.primary)
                         .padding(.top, 26)

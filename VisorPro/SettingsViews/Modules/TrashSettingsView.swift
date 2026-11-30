@@ -3,9 +3,9 @@ import SwiftUI
 struct TrashSettingsView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @Environment(\.colorScheme) var colorScheme
-    @AppStorage("overlayPositionMode") private var overlayPositionMode: String = "automatic"
-    @AppStorage("trashOverlayPosition") private var trashOverlayPosition: String = "bottomRight"
-    @AppStorage("fileDeletedOverlayPosition") private var fileDeletedOverlayPosition: String = "bottomRight"
+    @AppStorage("overlayPositionMode") private var overlayPositionMode: String = "custom"
+    @AppStorage("trashOverlayPosition") private var trashOverlayPosition: String = "bottom_right"
+    @AppStorage("fileDeletedOverlayPosition") private var fileDeletedOverlayPosition: String = "bottom_right"
     @AppStorage("trashAllowExpansion") private var trashAllowExpansion: Bool = true
     @AppStorage("fileDeletedAllowExpansion") private var fileDeletedAllowExpansion: Bool = true
     @AppStorage("showTrashModule") private var showTrashModule: Bool = true

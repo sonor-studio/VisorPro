@@ -411,11 +411,8 @@ class FocusObserver {
         source.setEventHandler { [weak self] in
             self?.pollFocusStatus()
         }
-        source.setCancelHandler { [weak self] in
-            if let fd = self?.folderWatcherFd, fd != -1 {
-                close(fd)
-                self?.folderWatcherFd = -1
-            }
+        source.setCancelHandler {
+            close(fd)
         }
         source.resume()
         self.folderWatcherSource = source
@@ -424,10 +421,7 @@ class FocusObserver {
     private func closeFolderWatcher() {
         folderWatcherSource?.cancel()
         folderWatcherSource = nil
-        if folderWatcherFd != -1 {
-            close(folderWatcherFd)
-            folderWatcherFd = -1
-        }
+        folderWatcherFd = -1
     }
     
     func forcePollFocusStatus() {

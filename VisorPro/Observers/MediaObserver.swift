@@ -22,6 +22,7 @@ class MediaObserver {
     private weak var manager: MediaKeyManager?
     private var helperProcess: Process?
     private var outputPipe: Pipe?
+    private var pipeBuffer: String = ""
     private var restartBackoffSeconds: TimeInterval = 1.0
     private var helperLaunchGeneration: UInt64 = 0
     private var isStopped = false
@@ -189,9 +190,16 @@ class MediaObserver {
             }
             guard let str = String(data: data, encoding: .utf8) else { return }
 
-            let lines = str.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-            for line in lines {
-                self.parseJSON(line)
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.pipeBuffer += str
+                while let newlineRange = self.pipeBuffer.range(of: "\n") {
+                    let line = String(self.pipeBuffer[..<newlineRange.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    self.pipeBuffer.removeSubrange(..<newlineRange.upperBound)
+                    if !line.isEmpty {
+                        self.parseJSON(line)
+                    }
+                }
             }
         }
 
@@ -753,7 +761,9 @@ class MediaObserver {
                 oneShot.waitUntilExit()
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
                 if let str = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !str.isEmpty {
-                    self?.parseJSON(str, forceTrigger: triggerNotification)
+                    DispatchQueue.main.async { [weak self] in
+                        self?.parseJSON(str, forceTrigger: triggerNotification)
+                    }
                 }
             } catch {}
         }

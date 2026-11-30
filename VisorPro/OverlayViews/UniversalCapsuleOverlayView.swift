@@ -236,6 +236,7 @@ struct UniversalCapsuleOverlayView<BaseContent: View, ExpandedContent: View>: Vi
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.overlayForcedMinimal) private var overlayForcedMinimal
+    @Environment(\.disableOverlayPreviewInteraction) private var disableOverlayPreviewInteraction
     
     @Binding var isExpanded: Bool
     var isPreview: Bool = false
@@ -629,7 +630,7 @@ struct UniversalCapsuleOverlayView<BaseContent: View, ExpandedContent: View>: Vi
             LiquidGlassRimOverlay(shape: bendedShape, bendProgress: bendProgress, buttonCenter: buttonCenter, cutoutSize: cutoutSize, isAround: false)
         )
         .overlay(alignment: .topLeading) {
-            if enableCloseButton && allowCloseButton {
+            if enableCloseButton && allowCloseButton && !disableOverlayPreviewInteraction {
                 Image(systemName: "xmark")
                     .font(.system(size: 9.5, weight: .bold))
                     .foregroundColor(effectiveIsDark ? Color.white.opacity(0.85) : Color.black.opacity(0.70))
@@ -655,6 +656,7 @@ struct UniversalCapsuleOverlayView<BaseContent: View, ExpandedContent: View>: Vi
             }
         }
         .onHoverExact { hovering in
+            guard !disableOverlayPreviewInteraction else { return }
             let anim: Animation = enableBouncyExpansion ? .spring(response: 0.38, dampingFraction: 0.65) : .easeInOut(duration: 0.22)
             withAnimation(anim) {
                 isHovering = hovering

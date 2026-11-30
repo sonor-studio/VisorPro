@@ -48,9 +48,12 @@ extension MediaKeyManager {
         
         if !globalHoveredTypes.contains("brightness") {
             scheduleOverlayHide(for: "brightness")
-            DispatchQueue.main.asyncAfter(deadline: .now() + MediaKeyManager.notificationDuration) {
+            brightnessPollingStopWorkItem?.cancel()
+            let stopWorkItem = DispatchWorkItem {
                 BrightnessManager.shared.stopPolling()
             }
+            brightnessPollingStopWorkItem = stopWorkItem
+            DispatchQueue.main.asyncAfter(deadline: .now() + MediaKeyManager.notificationDuration, execute: stopWorkItem)
         }
     }
 
@@ -277,7 +280,7 @@ extension MediaKeyManager {
     }
 
     
-    func triggerCpuTempOverlay(temp: Double) {
+    func triggerCpuTempOverlay(temp: Double, forceShow: Bool = false) {
         if !showSystemModule { return }
         let premiumKey = UserDefaults.standard.string(forKey: "PremiumLicenseKey") ?? ""
         if premiumKey.isEmpty { return }
@@ -289,12 +292,16 @@ extension MediaKeyManager {
             
             let threshold = self.highCpuTempThreshold
             
-            if temp >= threshold {
-                if !self.cpuAlertTriggered {
-                    self.cpuAlertTriggered = true
+            if forceShow || temp >= threshold {
+                if forceShow || !self.cpuAlertTriggered {
+                    if temp >= threshold {
+                        self.cpuAlertTriggered = true
+                    }
                     
-                    if self.notifyOnHighCpuTemp && !self.globalHoveredTypes.contains("cpu") {
-                        self.playNotificationSound(named: self.soundOnHighCpuTemp)
+                    if forceShow || (self.notifyOnHighCpuTemp && !self.globalHoveredTypes.contains("cpu")) {
+                        if !forceShow {
+                            self.playNotificationSound(named: self.soundOnHighCpuTemp)
+                        }
                         
                         self.cancelOverlayHide(for: "cpu")
                         let pos = self.getOverlayPosition(for: "cpuOverlayPosition")
@@ -417,7 +424,9 @@ extension MediaKeyManager {
         case "volume": triggerVolumeIndicator(playSound: false)
         case "brightness": triggerBrightnessIndicator(playSound: false)
         case "keyboardBrightness": triggerKeyboardBrightnessIndicator(playSound: false)
-        case "battery_charging", "battery_warning", "battery_unplugged", "battery": 
+        case "battery_warning":
+            triggerBatteryThresholdWarning(percentage: relay.currentBatteryPercentage, sound: "None")
+        case "battery_charging", "battery_unplugged", "battery": 
             if relay.showLowBatteryWarning {
                 triggerBatteryThresholdWarning(percentage: relay.currentBatteryPercentage, sound: "None")
             } else if !relay.isPluggedIn {
@@ -432,7 +441,7 @@ extension MediaKeyManager {
         case "language": triggerLanguageIndicator(language: self.currentKeyboardLanguage)
         case "ram": triggerRamOverlay()
         case "trash": triggerTrashOverlay(isManualTrigger: true)
-        case "cpu": triggerCpuTempOverlay(temp: self.cpuTemperature)
+        case "cpu": triggerCpuTempOverlay(temp: self.cpuTemperature, forceShow: true)
         case "mic": triggerMicIndicator(isActive: relay.isMicActive)
         case "camera": triggerCameraIndicator(isActive: relay.isCameraActive)
         case "location": triggerLocationIndicator()

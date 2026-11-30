@@ -81,6 +81,11 @@ class TrashObserver: ObservableObject {
             if initialWarmupTicks < 3 {
                 initialWarmupTicks += 1
                 self.previousTrashItems = currentItems
+                if initialWarmupTicks == 3 && !self.isCalculatingSize {
+                    self.isCalculatingSize = true
+                    self.updateTrashStats(didAddItems: false)
+                    self.isCalculatingSize = false
+                }
                 return
             }
             

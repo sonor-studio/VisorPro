@@ -49,10 +49,11 @@ extension MediaKeyManager {
 
     func triggerChargingStatus() {
         if !enableBattery { return }
-        if isPluggedIn {
-            playNotificationSound(named: soundOnPlug)
-        } else if currentBatteryPercentage >= 100 {
+        let targetFull = (chargeLimit < 100) ? chargeLimit : 100
+        if currentBatteryPercentage >= targetFull {
             playNotificationSound(named: soundOn100Percent)
+        } else if isPluggedIn {
+            playNotificationSound(named: soundOnPlug)
         }
         chargingTimer?.invalidate()
         batteryTimer?.invalidate()

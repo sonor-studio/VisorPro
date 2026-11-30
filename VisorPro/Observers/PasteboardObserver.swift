@@ -19,10 +19,16 @@ class PasteboardObserver {
     }
     
     private func checkPasteboard() {
-        guard let manager = manager, manager.enableKeyboard else { return }
+        guard let manager = manager, manager.enableClipboard else { return }
         let currentChangeCount = NSPasteboard.general.changeCount
         if currentChangeCount != lastChangeCount {
             lastChangeCount = currentChangeCount
+            
+            if manager.isProgrammaticPasteboardChange {
+                manager.pendingClipboardAction = nil
+                manager.pendingClipboardActionTimestamp = nil
+                return
+            }
             
             var action = "copy"
             var hasUserAction = false
@@ -59,13 +65,16 @@ class PasteboardObserver {
                 guard let frontApp = NSWorkspace.shared.frontmostApplication, frontApp.isActive else { return }
                 
                 // If content is identical to the top history item, it's a background duplicate/touch — ignore it
-                if let topItem = manager.clipboardHistory.first, topItem.text == data.text && topItem.folder == data.folder {
+                if let topItem = manager.clipboardHistory.first,
+                   topItem.text == data.text,
+                   topItem.folder == data.folder,
+                   topItem.imageData == data.imageData {
                     return
                 }
             }
             
             DispatchQueue.main.async {
-                manager.triggerClipboardIndicator(text: data.text, action: action, app: data.app, folder: data.folder, size: data.size, isMasked: data.isMasked, rtfData: data.rtfData, htmlData: data.htmlData, imageData: data.imageData)
+                manager.triggerClipboardIndicator(text: data.text, action: action, app: data.app, folder: data.folder, size: data.size, isMasked: data.isMasked, rtfData: data.rtfData, htmlData: data.htmlData, imageData: data.imageData, pasteboardData: data.pasteboardData, pasteboardTypes: data.pasteboardTypes)
             }
         }
     }

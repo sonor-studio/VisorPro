@@ -541,7 +541,8 @@ struct AppearanceEditorView: View {
     private func setupPreviewScrollMonitor() {
         var localScrollDelta: CGFloat = 0
         scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
-            guard UserDefaults.standard.bool(forKey: "enableSwipeToDismiss") else { return event }
+            let swipeEnabled = UserDefaults.standard.object(forKey: "enableSwipeToDismiss") as? Bool ?? true
+            guard swipeEnabled else { return event }
             guard self.isHoveringPreview else { return event }
             
             let phase = event.phase

@@ -149,8 +149,16 @@ struct BluetoothSettingsView: View {
                                 .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
                         )
                     
+                        let hasAirPodsAccessory = mediaKeyManager.accessoryBatteryHistory.contains { $0.lowercased().contains("airpod") }
                         let filteredHistory = mediaKeyManager.bluetoothHistory.filter { device in
-                            !mediaKeyManager.accessoryBatteryHistory.contains { $0.hasPrefix(device) || device.hasPrefix($0) }
+                            let cleanDev = device.replacingOccurrences(of: "’", with: "'")
+                            if hasAirPodsAccessory && cleanDev.lowercased().contains("airpod") {
+                                return false
+                            }
+                            return !mediaKeyManager.accessoryBatteryHistory.contains {
+                                let cleanAcc = $0.replacingOccurrences(of: "’", with: "'")
+                                return cleanAcc.hasPrefix(cleanDev) || cleanDev.hasPrefix(cleanAcc)
+                            }
                         }
                         let reversedHistory = Array(filteredHistory.reversed())
                         if !reversedHistory.isEmpty {

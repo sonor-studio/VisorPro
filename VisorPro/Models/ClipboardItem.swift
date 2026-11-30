@@ -11,4 +11,6 @@ struct ClipboardItem: Identifiable, Codable, Equatable {
     var rtfData: Data? = nil
     var htmlData: Data? = nil
     var imageData: Data? = nil
+    var pasteboardData: [String: Data]? = nil
+    var pasteboardTypes: [String]? = nil
 }

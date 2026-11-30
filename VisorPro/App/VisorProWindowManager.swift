@@ -736,7 +736,9 @@ class VisorProWindowManager: ObservableObject {
         
         let displayTarget = UserDefaults.standard.string(forKey: "overlayDisplayTarget") ?? "all"
         var finalScreens: [NSScreen] = []
-        if displayTarget == "main" {
+        if displayTarget == "all" {
+            finalScreens = uniqueScreens
+        } else if displayTarget == "main" {
             if let mainScreen = uniqueScreens.first {
                 finalScreens.append(mainScreen)
             }
@@ -1012,6 +1014,8 @@ class VisorProWindowManager: ObservableObject {
                 if let last = targetOrigins[windowId], abs(last.y - originY) > 2000 {
                     if let stalePanel = windows[windowId] {
                         closePanel(id: windowId, window: stalePanel)
+                        DispatchQueue.main.async { self.updateWindows() }
+                        continue
                     }
                 }
                 
@@ -1345,10 +1349,18 @@ class VisorProWindowManager: ObservableObject {
     /// Dynamically resizes the overlay window panel when its SwiftUI content expands or collapses.
     /// Resizes the transparent window canvas instantly on expansion so SwiftUI handles 100% of the
     /// visual animation smoothly via BouncyHeightModifier without any window-frame animation conflicts or jitter.
+    static func positionKey(for overlayId: String) -> String {
+        if overlayId.hasPrefix("bluetooth_") { return "bluetoothOverlayPosition" }
+        if overlayId.hasPrefix("peripheral_") { return "peripheralOverlayPosition" }
+        if overlayId.hasPrefix("display_") { return "displayOverlayPosition" }
+        if overlayId.hasPrefix("battery_") { return "batteryOverlayPosition" }
+        return "\(overlayId)OverlayPosition"
+    }
+
     func setOverlayExpandedHeight(overlayId: String, pillHeight: CGFloat, animated: Bool = true) {
         let pad = VisorProWindowManager.panelPadding
         
-        let posKey = "\(overlayId)OverlayPosition"
+        let posKey = VisorProWindowManager.positionKey(for: overlayId)
         let overlayPos = MediaKeyManager.shared.getOverlayPosition(for: posKey)
         let isTop = overlayPos.hasPrefix("top") || (MediaKeyManager.shared.effectiveOverlayStyle == "system")
         let isBottom = overlayPos.hasPrefix("bottom")
@@ -1760,7 +1772,7 @@ struct SingleOverlayContainer: View {
         }
         
         let anim = UserDefaults.standard.string(forKey: "overlayAnimationType") ?? "fluid_bounce"
-        let currentPos = MediaKeyManager.shared.getOverlayPosition(for: "\(overlay.id)OverlayPosition")
+        let currentPos = MediaKeyManager.shared.getOverlayPosition(for: VisorProWindowManager.positionKey(for: overlay.id))
         let isTop = currentPos.hasPrefix("top") || (MediaKeyManager.shared.effectiveOverlayStyle == "system")
         
         switch anim {
@@ -1840,7 +1852,7 @@ struct SingleOverlayContainer: View {
     }
     
     var body: some View {
-        let currentPos = MediaKeyManager.shared.getOverlayPosition(for: "\(overlay.id)OverlayPosition")
+        let currentPos = MediaKeyManager.shared.getOverlayPosition(for: VisorProWindowManager.positionKey(for: overlay.id))
         let isAirPodsIOSCard: Bool = {
             guard overlay.type == .airpodsGroupBattery else { return false }
             let isSysOrClassic = (mediaKeyManager.effectiveOverlayStyle == "system" || mediaKeyManager.effectiveOverlayStyle == "classic")
@@ -1967,7 +1979,7 @@ struct SingleOverlayContainer: View {
             }
         }
         .onChange(of: stateRelay.closingPanels.contains(overlay.id)) { oldValue, isClosing in
-            let currentPos = MediaKeyManager.shared.getOverlayPosition(for: "\(overlay.id)OverlayPosition")
+            let currentPos = MediaKeyManager.shared.getOverlayPosition(for: VisorProWindowManager.positionKey(for: overlay.id))
             let isTop = currentPos.hasPrefix("top") || (mediaKeyManager.effectiveOverlayStyle == "system")
             if isClosing {
                 if animType == "system" {

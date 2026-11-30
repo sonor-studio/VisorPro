@@ -43,61 +43,72 @@ extension MediaKeyManager {
         }
     }
 
+    static func isValidBluetoothDeviceName(_ name: String) -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        let lower = trimmed.lowercased()
+        let blockedExact: Set<String> = [
+            "low battery", "battery", "sound", "do not disturb", "focus",
+            "charging", "connected", "disconnected", "unknown device"
+        ]
+        if blockedExact.contains(lower) { return false }
+        if lower.contains("find my") || lower.contains("charging") || lower.contains("%") { return false }
+        if lower.hasPrefix("iphone") || lower.hasPrefix("apple watch") || lower.hasPrefix("ipad") { return false }
+        return true
+    }
+
     func triggerBluetoothIndicator(deviceName: String, deviceAddress: String, isConnected: Bool, showOverlay: Bool = true) {
-        self.lastConnectionEventTime = Date()
-        
+        let cleanName = deviceName.replacingOccurrences(of: "’", with: "'").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Self.isValidBluetoothDeviceName(cleanName) else { return }
+
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
+            self.lastConnectionEventTime = Date()
             
-            if !self.bluetoothHistory.contains(deviceName) {
-                self.bluetoothHistory.append(deviceName)
+            if showOverlay && !self.bluetoothHistory.contains(cleanName) {
+                self.bluetoothHistory.append(cleanName)
             }
-        }
-        
-        let premiumKey = UserDefaults.standard.string(forKey: "PremiumLicenseKey") ?? ""
-        if premiumKey.isEmpty { return }
-        if !enableBluetooth { return }
-        if !showOverlay { return }
-        
-        if isConnected && !notifyOnBluetoothConnect && deviceAddress != "AIRPODS_CONNECTION" { return }
-        if !isConnected && !notifyOnBluetoothDisconnect && deviceAddress != "AIRPODS_CONNECTION" { return }
-        if bluetoothBlocklist.contains(deviceName) && deviceAddress != "AIRPODS_CONNECTION" { return }
-        
-        // Suppress Bluetooth connection overlay for AirPods if Listening Mode overlay is active or was triggered recently
-        if deviceAddress == "AIRPODS_CONNECTION" || deviceName.lowercased().contains("airpods") {
-            let timeSinceModeChange = Date().timeIntervalSince(self.overlayTriggerTimes["airpodsMode"] ?? .distantPast)
-            if OverlayStateRelay.shared.showAirPodsModeIndicator || OverlayStateRelay.shared.isChangingAirPodsMode || timeSinceModeChange < 3.0 {
+            
+            let premiumKey = UserDefaults.standard.string(forKey: "PremiumLicenseKey") ?? ""
+            if premiumKey.isEmpty { return }
+            if !self.enableBluetooth { return }
+            if !showOverlay { return }
+            
+            if isConnected && !self.notifyOnBluetoothConnect && deviceAddress != "AIRPODS_CONNECTION" { return }
+            if !isConnected && !self.notifyOnBluetoothDisconnect && deviceAddress != "AIRPODS_CONNECTION" { return }
+            if self.bluetoothBlocklist.contains(cleanName) && deviceAddress != "AIRPODS_CONNECTION" { return }
+            
+            // Suppress Bluetooth connection overlay for AirPods if Listening Mode overlay is active or was triggered recently
+            if deviceAddress == "AIRPODS_CONNECTION" || cleanName.lowercased().contains("airpods") {
+                let timeSinceModeChange = Date().timeIntervalSince(self.overlayTriggerTimes["airpodsMode"] ?? .distantPast)
+                if OverlayStateRelay.shared.showAirPodsModeIndicator || OverlayStateRelay.shared.isChangingAirPodsMode || timeSinceModeChange < 3.0 {
+                    return
+                }
+            }
+            
+            let now = Date()
+            let eventKey = "\(deviceAddress)_\(isConnected ? "connect" : "disconnect")"
+            
+            let stateKey = deviceAddress
+            self.bluetoothConnectionStateByDevice[stateKey] = isConnected
+            
+            if let lastTime = self.lastBluetoothEventTimeByDevice[eventKey], now.timeIntervalSince(lastTime) < 2.0 {
                 return
             }
-        }
-        
-        let now = Date()
-        let eventKey = "\(deviceAddress)_\(isConnected ? "connect" : "disconnect")"
-        
-        // Prevent showing duplicate notifications within 2 seconds. We no longer strictly return if the state matches, 
-        // to prevent getting stuck if a disconnect event was missed.
-        let stateKey = deviceAddress
-        bluetoothConnectionStateByDevice[stateKey] = isConnected
-        
-        if let lastTime = lastBluetoothEventTimeByDevice[eventKey], now.timeIntervalSince(lastTime) < 2.0 {
-            return // Prevent duplicate notifications within 2 seconds
-        }
-        lastBluetoothEventTimeByDevice[eventKey] = now
-        
-        let soundToPlay = isConnected ? soundOnBluetoothConnect : soundOnBluetoothDisconnect
-        playNotificationSound(named: soundToPlay)
-        
-        // Dismiss the native macOS Bluetooth connection overlay
-        NativeOverlayDismisser.shared.onSystemEvent(type: .bluetooth)
-        
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
+            self.lastBluetoothEventTimeByDevice[eventKey] = now
+            
+            let soundToPlay = isConnected ? self.soundOnBluetoothConnect : self.soundOnBluetoothDisconnect
+            self.playNotificationSound(named: soundToPlay)
+            
+            // Dismiss the native macOS Bluetooth connection overlay
+            NativeOverlayDismisser.shared.onSystemEvent(type: .bluetooth)
+            
             let pos = self.getOverlayPosition(for: "bluetoothOverlayPosition")
             self.dismissCollidingIndicators(newPosition: pos, source: "bluetooth")
             
             // By adding the state to the ID, the old window naturally fades out and the new one fades in!
             let uniqueId = "\(deviceAddress)_\(isConnected ? "connect" : "disconnect")"
-            let newNotif = DeviceNotification(id: uniqueId, deviceName: deviceName, type: "bluetooth", icon: "bluetooth", isConnected: isConnected, timestamp: Date())
+            let newNotif = DeviceNotification(id: uniqueId, deviceName: cleanName, type: "bluetooth", icon: "bluetooth", isConnected: isConnected, timestamp: Date())
             
             withAnimation(.easeInOut(duration: 0.15)) {
                 // Remove the opposite state notification so it triggers the window exit animation
@@ -105,7 +116,7 @@ extension MediaKeyManager {
                 self.activeBluetoothNotifications.append(newNotif); OverlayStateRelay.shared.notificationHistory["bluetooth_\(newNotif.id)"] = newNotif
                 
                 // If they just connected to AirPods, replace the Smart Routing transfer indicator immediately
-                if isConnected && deviceName.lowercased().contains("airpods") {
+                if isConnected && cleanName.lowercased().contains("airpods") {
                     OverlayStateRelay.shared.showSmartRoutingIndicator = false
                     OverlayStateRelay.shared.showAirPodsModeIndicator = false
                 }

@@ -4,7 +4,7 @@ import SwiftUI
 
 extension MediaKeyManager {
     
-    func triggerClipboardIndicator(text: String, action: String = "copy", app: String = "", folder: String? = nil, size: String = "", isMasked: Bool = false, rtfData: Data? = nil, htmlData: Data? = nil, imageData: Data? = nil) {
+    func triggerClipboardIndicator(text: String, action: String = "copy", app: String = "", folder: String? = nil, size: String = "", isMasked: Bool = false, rtfData: Data? = nil, htmlData: Data? = nil, imageData: Data? = nil, pasteboardData: [String: Data]? = nil, pasteboardTypes: [String]? = nil) {
         if !enableClipboard { return }
         
         let premiumKey = UserDefaults.standard.string(forKey: "PremiumLicenseKey") ?? ""
@@ -56,15 +56,30 @@ extension MediaKeyManager {
             if self.clipboardEnableHistory {
                 // Add element to history (if it differs from the previous one)
                 if !trimmedText.isEmpty {
-                    if self.clipboardHistory.first?.text != trimmedText {
-                        let newItem = ClipboardItem(text: trimmedText, app: app, folder: folder, size: size, timestamp: Date(), isMasked: isMasked, rtfData: rtfData, htmlData: htmlData, imageData: imageData)
-                        self.clipboardHistory.insert(newItem, at: 0)
-                        self.cleanupClipboardHistory()
-                    } else if !self.clipboardHistory.isEmpty {
+                    let existingIdx = self.clipboardHistory.firstIndex(where: {
+                        $0.text == trimmedText && $0.imageData == imageData && $0.folder == folder
+                    })
+                    if existingIdx == 0 {
                         self.clipboardHistory[0].isMasked = isMasked
                         if rtfData != nil { self.clipboardHistory[0].rtfData = rtfData }
                         if htmlData != nil { self.clipboardHistory[0].htmlData = htmlData }
                         if imageData != nil { self.clipboardHistory[0].imageData = imageData }
+                        if pasteboardData != nil { self.clipboardHistory[0].pasteboardData = pasteboardData }
+                        if pasteboardTypes != nil { self.clipboardHistory[0].pasteboardTypes = pasteboardTypes }
+                    } else if let idx = existingIdx {
+                        var moved = self.clipboardHistory.remove(at: idx)
+                        moved.timestamp = Date()
+                        moved.isMasked = isMasked
+                        if rtfData != nil { moved.rtfData = rtfData }
+                        if htmlData != nil { moved.htmlData = htmlData }
+                        if imageData != nil { moved.imageData = imageData }
+                        if pasteboardData != nil { moved.pasteboardData = pasteboardData }
+                        if pasteboardTypes != nil { moved.pasteboardTypes = pasteboardTypes }
+                        self.clipboardHistory.insert(moved, at: 0)
+                    } else {
+                        let newItem = ClipboardItem(text: trimmedText, app: app, folder: folder, size: size, timestamp: Date(), isMasked: isMasked, rtfData: rtfData, htmlData: htmlData, imageData: imageData, pasteboardData: pasteboardData, pasteboardTypes: pasteboardTypes)
+                        self.clipboardHistory.insert(newItem, at: 0)
+                        self.cleanupClipboardHistory()
                     }
                 }
             }
@@ -164,7 +179,7 @@ extension MediaKeyManager {
         return false
     }
 
-    func processClipboardData(for action: String) -> (text: String, app: String, folder: String?, size: String, isMasked: Bool, rtfData: Data?, htmlData: Data?, imageData: Data?) {
+    func processClipboardData(for action: String) -> (text: String, app: String, folder: String?, size: String, isMasked: Bool, rtfData: Data?, htmlData: Data?, imageData: Data?, pasteboardData: [String: Data]?, pasteboardTypes: [String]?) {
         let board = NSPasteboard.general
         var text = ""
         var sizeStr = ""
@@ -173,10 +188,12 @@ extension MediaKeyManager {
         var rtfData: Data? = nil
         var htmlData: Data? = nil
         var imageData: Data? = nil
+        var pasteboardData: [String: Data]? = nil
+        var pasteboardTypes: [String]? = nil
         
         let types = board.types ?? []
         let hasFileURL = types.contains(.fileURL) || types.contains(NSPasteboard.PasteboardType("public.file-url")) || types.contains(NSPasteboard.PasteboardType("NSFilenamesPboardType"))
-        let hasImage = types.contains(.tiff) || types.contains(NSPasteboard.PasteboardType("public.png")) || types.contains(NSPasteboard.PasteboardType("public.jpeg"))
+        let hasImage = types.contains(.tiff) || types.contains(NSPasteboard.PasteboardType("public.png")) || types.contains(NSPasteboard.PasteboardType("public.jpeg")) || types.contains(NSPasteboard.PasteboardType("public.heic"))
         
         let frontApp = NSWorkspace.shared.frontmostApplication?.localizedName ?? "Unknown"
         
@@ -227,11 +244,11 @@ extension MediaKeyManager {
             text = copiedText
             sizeStr = "\(copiedText.count)"
             
-            // Extract rich formatting (RTF / HTML) if available (limit to 1MB to prevent excessive memory/storage)
-            if let rtf = board.data(forType: .rtf), rtf.count <= 1024 * 1024 {
+            // Extract rich formatting (RTF / HTML) if available (limit to 4MB to prevent excessive memory/storage)
+            if let rtf = board.data(forType: .rtf), rtf.count <= 4 * 1024 * 1024 {
                 rtfData = rtf
             }
-            if let html = board.data(forType: .html), html.count <= 1024 * 1024 {
+            if let html = board.data(forType: .html), html.count <= 4 * 1024 * 1024 {
                 htmlData = html
             }
             
@@ -331,12 +348,28 @@ extension MediaKeyManager {
         } else if hasImage {
             text = "Image"
             sizeStr = "Image"
-            if let img = board.data(forType: .tiff) ?? board.data(forType: .png), img.count <= 5 * 1024 * 1024 {
-                imageData = img
-                let formatter = ByteCountFormatter()
-                formatter.allowedUnits = [.useAll]
-                formatter.countStyle = .file
-                sizeStr = formatter.string(fromByteCount: Int64(img.count))
+            let rawImg = board.data(forType: .png)
+                ?? board.data(forType: NSPasteboard.PasteboardType("public.jpeg"))
+                ?? board.data(forType: .tiff)
+                ?? NSImage(pasteboard: board)?.tiffRepresentation
+            if let rawImg = rawImg {
+                let maxBytes = 8 * 1024 * 1024
+                var finalImg: Data? = (rawImg.count <= maxBytes) ? rawImg : nil
+                if finalImg == nil || board.data(forType: .png) == nil,
+                   let bitmap = NSBitmapImageRep(data: rawImg) {
+                    if let png = bitmap.representation(using: .png, properties: [:]), png.count <= maxBytes {
+                        finalImg = png
+                    } else if let jpg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.85]), jpg.count <= maxBytes {
+                        finalImg = jpg
+                    }
+                }
+                if let img = finalImg {
+                    imageData = img
+                    let formatter = ByteCountFormatter()
+                    formatter.allowedUnits = [.useAll]
+                    formatter.countStyle = .file
+                    sizeStr = formatter.string(fromByteCount: Int64(img.count))
+                }
             }
         } else if let rtf = board.data(forType: .rtf) {
             rtfData = rtf
@@ -355,7 +388,46 @@ extension MediaKeyManager {
             sizeStr = ""
         }
         
-        return (text: text, app: frontApp, folder: folder, size: sizeStr, isMasked: isMasked, rtfData: rtfData, htmlData: htmlData, imageData: imageData)
+        if folder == nil && !isMasked && !text.isEmpty {
+            let excludedTypes: Set<String> = [
+                "org.nspasteboard.ConcealedType",
+                "org.nspasteboard.TransientType",
+                "org.nspasteboard.AutoGeneratedType",
+                "de.petermaurer.TransientPasteboardType",
+                "com.agilebits.onepassword",
+                "com.apple.is-sensitive",
+                "com.apple.security.pboard.concealed"
+            ]
+            var captured: [String: Data] = [:]
+            var orderedTypes: [String] = []
+            var totalBytes = 0
+            let maxTotalBytes = 12 * 1024 * 1024
+            let hasPng = types.contains(NSPasteboard.PasteboardType("public.png"))
+            
+            for pType in types {
+                if excludedTypes.contains(pType.rawValue) { continue }
+                if pType == .tiff && hasPng {
+                    // Prefer compact PNG over uncompressed Retina TIFF unless TIFF is small
+                    if let tiffData = board.data(forType: .tiff), tiffData.count <= 2 * 1024 * 1024, totalBytes + tiffData.count <= maxTotalBytes {
+                        captured[pType.rawValue] = tiffData
+                        orderedTypes.append(pType.rawValue)
+                        totalBytes += tiffData.count
+                    }
+                    continue
+                }
+                if let d = board.data(forType: pType), !d.isEmpty, totalBytes + d.count <= maxTotalBytes {
+                    captured[pType.rawValue] = d
+                    orderedTypes.append(pType.rawValue)
+                    totalBytes += d.count
+                }
+            }
+            if !captured.isEmpty {
+                pasteboardData = captured
+                pasteboardTypes = orderedTypes
+            }
+        }
+        
+        return (text: text, app: frontApp, folder: folder, size: sizeStr, isMasked: isMasked, rtfData: rtfData, htmlData: htmlData, imageData: imageData, pasteboardData: pasteboardData, pasteboardTypes: pasteboardTypes)
     }
     
     internal func startHardwareKeyPolling() {
@@ -395,7 +467,7 @@ extension MediaKeyManager {
                 self.lastPasteTrigger = Date()
                 DispatchQueue.main.async {
                     let data = self.processClipboardData(for: "paste")
-                    self.triggerClipboardIndicator(text: data.text, action: "paste", app: data.app, folder: data.folder, size: data.size, isMasked: data.isMasked, rtfData: data.rtfData, htmlData: data.htmlData, imageData: data.imageData)
+                    self.triggerClipboardIndicator(text: data.text, action: "paste", app: data.app, folder: data.folder, size: data.size, isMasked: data.isMasked, rtfData: data.rtfData, htmlData: data.htmlData, imageData: data.imageData, pasteboardData: data.pasteboardData, pasteboardTypes: data.pasteboardTypes)
                 }
             }
         }

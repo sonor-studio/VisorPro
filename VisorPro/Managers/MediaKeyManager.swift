@@ -914,6 +914,7 @@ class MediaKeyManager: ObservableObject {
         set { OverlayStateRelay.shared.showBrightnessIndicator = newValue }
     }
     var brightnessTimer: Timer?
+    var brightnessPollingStopWorkItem: DispatchWorkItem?
     
     var currentKeyboardBrightness: Int {
         get { OverlayStateRelay.shared.currentKeyboardBrightness }
@@ -1168,9 +1169,28 @@ class MediaKeyManager: ObservableObject {
         get { OverlayStateRelay.shared.clipboardCyclePressCount }
         set { OverlayStateRelay.shared.clipboardCyclePressCount = newValue }
     }    
+    private static let clipboardHistoryQueue = DispatchQueue(label: "com.visorpro.clipboardHistoryIO", qos: .utility)
+
+    private static var clipboardHistoryFileURL: URL? {
+        guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            return nil
+        }
+        let dir = appSupport.appendingPathComponent("VisorPro", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: nil)
+        return dir.appendingPathComponent("clipboard_history.json")
+    }
+
     @Published var clipboardHistory: [ClipboardItem] = {
-        if let data = UserDefaults.standard.data(forKey: "clipboardHistoryData"),
+        let fileData = MediaKeyManager.clipboardHistoryFileURL.flatMap { try? Data(contentsOf: $0) }
+        let legacyData = (fileData == nil) ? UserDefaults.standard.data(forKey: "clipboardHistoryData") : nil
+        if let data = fileData ?? legacyData,
            let decoded = try? JSONDecoder().decode([ClipboardItem].self, from: data) {
+            if legacyData != nil {
+                UserDefaults.standard.removeObject(forKey: "clipboardHistoryData")
+                if let url = MediaKeyManager.clipboardHistoryFileURL {
+                    try? data.write(to: url, options: .atomic)
+                }
+            }
             
             let retention = UserDefaults.standard.string(forKey: "clipboardHistoryRetention") ?? "24h"
             if retention == "restart" {
@@ -1196,8 +1216,11 @@ class MediaKeyManager: ObservableObject {
         return []
     }() {
         didSet {
-            if let encoded = try? JSONEncoder().encode(clipboardHistory) {
-                UserDefaults.standard.set(encoded, forKey: "clipboardHistoryData")
+            let snapshot = clipboardHistory
+            MediaKeyManager.clipboardHistoryQueue.async {
+                guard let url = MediaKeyManager.clipboardHistoryFileURL,
+                      let encoded = try? JSONEncoder().encode(snapshot) else { return }
+                try? encoded.write(to: url, options: .atomic)
             }
         }
     }
@@ -1280,7 +1303,21 @@ class MediaKeyManager: ObservableObject {
     @Published var soundOnBluetoothDisconnect: String = UserDefaults.standard.string(forKey: "soundOnBluetoothDisconnect") ?? "None" {
         didSet { UserDefaults.standard.set(soundOnBluetoothDisconnect, forKey: "soundOnBluetoothDisconnect") }
     }
-    @Published var bluetoothHistory: [String] = (UserDefaults.standard.array(forKey: "bluetoothHistory") as? [String]) ?? [] {
+    @Published var bluetoothHistory: [String] = {
+        let raw = (UserDefaults.standard.array(forKey: "bluetoothHistory") as? [String]) ?? []
+        var cleaned: [String] = []
+        for entry in raw {
+            let normalized = entry.replacingOccurrences(of: "’", with: "'").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard MediaKeyManager.isValidBluetoothDeviceName(normalized) else { continue }
+            if !cleaned.contains(normalized) {
+                cleaned.append(normalized)
+            }
+        }
+        if cleaned != raw {
+            UserDefaults.standard.set(cleaned, forKey: "bluetoothHistory")
+        }
+        return cleaned
+    }() {
         didSet { UserDefaults.standard.set(bluetoothHistory, forKey: "bluetoothHistory") }
     }
     @Published var bluetoothBlocklist: [String] = (UserDefaults.standard.array(forKey: "bluetoothBlocklist") as? [String]) ?? [] {
@@ -3228,7 +3265,7 @@ class MediaKeyManager: ObservableObject {
                     }
                 }
                 
-                if self.enableKeyboard {
+                if self.enableClipboard || self.enableKeyboard {
                     let isCustomCopy = (eventModifiers == self.copyShortcut.modifiers && char == self.copyShortcut.character.lowercased())
                     let isNativeCopy = (eventModifiers == .command && char == "c")
                     
@@ -3239,9 +3276,11 @@ class MediaKeyManager: ObservableObject {
                     let isNativeCut = (eventModifiers == .command && char == "x")
                     
                     if isCustomCopy || isNativeCopy {
+                        self.isProgrammaticPasteboardChange = false
                         self.pendingClipboardAction = "copy"
                         self.pendingClipboardActionTimestamp = Date()
                     } else if isCustomPaste || isNativePaste {
+                        guard self.enableClipboard else { return true }
                         let types = NSPasteboard.general.types ?? []
                         let isFile = types.contains(.fileURL) || 
                                      types.contains(NSPasteboard.PasteboardType("public.file-url")) || 
@@ -3261,7 +3300,7 @@ class MediaKeyManager: ObservableObject {
                             return true
                         }
                         
-                        if self.enableClipboard && self.clipboardCyclePasteEnabled {
+                        if self.clipboardCyclePasteEnabled {
                             let modifier = isCustomPaste ? self.pasteShortcut.modifiers : .command
                             let charToCycle = isCustomPaste ? self.pasteShortcut.character.lowercased() : "v"
                             if self.startClipboardCycling(shortcutModifiers: modifier, cycleChar: charToCycle) {
@@ -3273,8 +3312,9 @@ class MediaKeyManager: ObservableObject {
                         self.pendingClipboardActionTimestamp = Date()
                         self.lastPasteTrigger = Date()
                         let data = self.processClipboardData(for: "paste")
-                        self.triggerClipboardIndicator(text: data.text, action: "paste", app: data.app, folder: data.folder, size: data.size, isMasked: data.isMasked, rtfData: data.rtfData, htmlData: data.htmlData, imageData: data.imageData)
+                        self.triggerClipboardIndicator(text: data.text, action: "paste", app: data.app, folder: data.folder, size: data.size, isMasked: data.isMasked, rtfData: data.rtfData, htmlData: data.htmlData, imageData: data.imageData, pasteboardData: data.pasteboardData, pasteboardTypes: data.pasteboardTypes)
                     } else if isCustomCut || isNativeCut {
+                        self.isProgrammaticPasteboardChange = false
                         self.pendingClipboardAction = "cut"
                         self.pendingClipboardActionTimestamp = Date()
                     }
@@ -3654,7 +3694,8 @@ import Foundation
 extension Timer {
     @discardableResult
     static func scheduledTimerInCommonModes(withTimeInterval interval: TimeInterval, repeats: Bool, block: @escaping (Timer) -> Void) -> Timer {
-        let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: repeats, block: block)
+        let timer = Timer(timeInterval: interval, repeats: repeats, block: block)
+        RunLoop.main.add(timer, forMode: .common)
         return timer
     }
 }

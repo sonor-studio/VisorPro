@@ -167,7 +167,8 @@ class BluetoothBatteryPoller {
             let baseName = BluetoothBatteryPoller.baseName(for: name)
             let isBlocked = self.manager?.accessoryBatteryBlocklist.contains(name) == true
             
-            if let lastBat = lastBat, !isBlocked, let settings = self.manager?.accessorySettings[baseName] {
+            if let lastBat = lastBat, !isBlocked {
+                let settings = self.manager?.accessorySettings[baseName] ?? AccessoryDeviceSettings()
                 var shouldTrigger = false
                 var triggeredSound = settings.soundOn100Percent // Fallback
                 var triggeredThresholdPercentage: Int = battery // Default to actual battery

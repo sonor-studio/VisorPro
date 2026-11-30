@@ -56,6 +56,72 @@ extension MediaKeyManager {
         }
     }
 
+    private func writeClipboardItemToPasteboard(_ item: ClipboardItem, pasteboard: NSPasteboard) {
+        pasteboard.clearContents()
+        if let folder = item.folder {
+            let fileURL = URL(fileURLWithPath: folder).appendingPathComponent(item.text)
+            if FileManager.default.fileExists(atPath: fileURL.path) {
+                pasteboard.writeObjects([fileURL as NSURL])
+            } else {
+                pasteboard.setString(item.text, forType: .string)
+            }
+            return
+        }
+
+        if let img = item.imageData {
+            if let nsImage = NSImage(data: img) {
+                pasteboard.writeObjects([nsImage])
+                if let png = item.pasteboardData?[NSPasteboard.PasteboardType.png.rawValue] {
+                    pasteboard.setData(png, forType: .png)
+                }
+            } else {
+                pasteboard.setData(img, forType: .tiff)
+            }
+            return
+        }
+
+        if let pbData = item.pasteboardData, !pbData.isEmpty {
+            let plainTextTypes: Set<String> = [
+                NSPasteboard.PasteboardType.string.rawValue,
+                "public.utf8-plain-text",
+                "public.utf16-plain-text",
+                "public.text",
+                "NSStringPboardType"
+            ]
+            let orderedKeys: [String]
+            if let savedOrder = item.pasteboardTypes, !savedOrder.isEmpty {
+                let remaining = pbData.keys.filter { !savedOrder.contains($0) }
+                orderedKeys = savedOrder.filter { pbData[$0] != nil } + remaining
+            } else {
+                orderedKeys = pbData.keys.sorted { a, b in
+                    let aPlain = plainTextTypes.contains(a)
+                    let bPlain = plainTextTypes.contains(b)
+                    if aPlain != bPlain { return !aPlain }
+                    return a < b
+                }
+            }
+            
+            let pbItem = NSPasteboardItem()
+            for rawType in orderedKeys {
+                if rawType.hasPrefix("dyn.") { continue }
+                if let data = pbData[rawType] {
+                    pbItem.setData(data, forType: NSPasteboard.PasteboardType(rawValue: rawType))
+                }
+            }
+            if !pbItem.types.isEmpty && pasteboard.writeObjects([pbItem]) {
+                return
+            }
+        }
+
+        if let rtf = item.rtfData {
+            pasteboard.setData(rtf, forType: .rtf)
+        }
+        if let html = item.htmlData {
+            pasteboard.setData(html, forType: .html)
+        }
+        pasteboard.setString(item.text, forType: .string)
+    }
+
     func copyHistoryItemToPasteboard(_ item: ClipboardItem) {
         let pasteboard = NSPasteboard.general
         self.isProgrammaticPasteboardChange = true
@@ -65,29 +131,7 @@ extension MediaKeyManager {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
             self.isProgrammaticPasteboardChange = false
         }
-        pasteboard.clearContents()
-        
-        if let folder = item.folder {
-            let fileURL = URL(fileURLWithPath: folder).appendingPathComponent(item.text)
-            if FileManager.default.fileExists(atPath: fileURL.path) {
-                pasteboard.writeObjects([fileURL as NSURL])
-            } else {
-                pasteboard.setString(item.text, forType: .string)
-            }
-        } else {
-            if let img = item.imageData {
-                pasteboard.setData(img, forType: .tiff)
-            }
-            if let rtf = item.rtfData {
-                pasteboard.setData(rtf, forType: .rtf)
-            }
-            if let html = item.htmlData {
-                pasteboard.setData(html, forType: .html)
-            }
-            if item.imageData == nil {
-                pasteboard.setString(item.text, forType: .string)
-            }
-        }
+        writeClipboardItemToPasteboard(item, pasteboard: pasteboard)
         
         DispatchQueue.main.async {
             if let idx = self.clipboardHistory.firstIndex(where: { $0.id == item.id }) {
@@ -145,27 +189,30 @@ extension MediaKeyManager {
         // Ensure the current pasteboard item is present at the front if not empty
         let currentData = self.processClipboardData(for: "paste")
         if !currentData.text.isEmpty {
-            if let first = items.first {
-                if first.text != currentData.text {
-                    let fresh = ClipboardItem(text: currentData.text, app: currentData.app, folder: currentData.folder, size: currentData.size, timestamp: Date(), isMasked: currentData.isMasked, rtfData: currentData.rtfData, htmlData: currentData.htmlData, imageData: currentData.imageData)
-                    items.insert(fresh, at: 0)
-                    self.clipboardHistory = items
-                } else {
-                    if items[0].rtfData == nil && currentData.rtfData != nil {
-                        items[0].rtfData = currentData.rtfData
-                    }
-                    if items[0].htmlData == nil && currentData.htmlData != nil {
-                        items[0].htmlData = currentData.htmlData
-                    }
-                    if items[0].imageData == nil && currentData.imageData != nil {
-                        items[0].imageData = currentData.imageData
-                    }
-                    self.clipboardHistory = items
-                }
+            let existingIdx = items.firstIndex(where: {
+                $0.text == currentData.text && $0.imageData == currentData.imageData && $0.folder == currentData.folder
+            })
+            if existingIdx == 0 {
+                if items[0].rtfData == nil && currentData.rtfData != nil { items[0].rtfData = currentData.rtfData }
+                if items[0].htmlData == nil && currentData.htmlData != nil { items[0].htmlData = currentData.htmlData }
+                if items[0].imageData == nil && currentData.imageData != nil { items[0].imageData = currentData.imageData }
+                if items[0].pasteboardData == nil && currentData.pasteboardData != nil { items[0].pasteboardData = currentData.pasteboardData }
+                if items[0].pasteboardTypes == nil && currentData.pasteboardTypes != nil { items[0].pasteboardTypes = currentData.pasteboardTypes }
+                if self.clipboardEnableHistory { self.clipboardHistory = items }
+            } else if let idx = existingIdx {
+                var moved = items.remove(at: idx)
+                moved.timestamp = Date()
+                if moved.rtfData == nil && currentData.rtfData != nil { moved.rtfData = currentData.rtfData }
+                if moved.htmlData == nil && currentData.htmlData != nil { moved.htmlData = currentData.htmlData }
+                if moved.imageData == nil && currentData.imageData != nil { moved.imageData = currentData.imageData }
+                if moved.pasteboardData == nil && currentData.pasteboardData != nil { moved.pasteboardData = currentData.pasteboardData }
+                if moved.pasteboardTypes == nil && currentData.pasteboardTypes != nil { moved.pasteboardTypes = currentData.pasteboardTypes }
+                items.insert(moved, at: 0)
+                if self.clipboardEnableHistory { self.clipboardHistory = items }
             } else {
-                let fresh = ClipboardItem(text: currentData.text, app: currentData.app, folder: currentData.folder, size: currentData.size, timestamp: Date(), isMasked: currentData.isMasked, rtfData: currentData.rtfData, htmlData: currentData.htmlData, imageData: currentData.imageData)
-                items.append(fresh)
-                self.clipboardHistory = items
+                let fresh = ClipboardItem(text: currentData.text, app: currentData.app, folder: currentData.folder, size: currentData.size, timestamp: Date(), isMasked: currentData.isMasked, rtfData: currentData.rtfData, htmlData: currentData.htmlData, imageData: currentData.imageData, pasteboardData: currentData.pasteboardData, pasteboardTypes: currentData.pasteboardTypes)
+                items.insert(fresh, at: 0)
+                if self.clipboardEnableHistory { self.clipboardHistory = items }
             }
         }
         
@@ -257,21 +304,26 @@ extension MediaKeyManager {
         let selectedItem = clipboardCycleItems[clipboardCycleIndex]
         clipboardCycleItems = []
         
-        withAnimation(.easeInOut(duration: 0.15)) {
-            self.clipboardAction = "paste"
-            self.copiedText = selectedItem.text
-            self.clipboardSourceApp = selectedItem.app
-            self.clipboardSourceFolder = selectedItem.folder
-            self.clipboardMetadataSize = selectedItem.size
-            self.isClipboardMasked = selectedItem.isMasked ?? false
-            self.clipboardEventId = UUID()
-            self.showCopyIndicator = true
-        }
-        
         if notifyOnPaste {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                self.clipboardAction = "paste"
+                self.copiedText = selectedItem.text
+                self.clipboardSourceApp = selectedItem.app
+                self.clipboardSourceFolder = selectedItem.folder
+                self.clipboardMetadataSize = selectedItem.size
+                self.isClipboardMasked = selectedItem.isMasked ?? false
+                self.clipboardEventId = UUID()
+                self.showCopyIndicator = true
+            }
             playNotificationSound(named: soundOnPaste)
+            scheduleOverlayHide(for: "copy")
+        } else {
+            cancelOverlayHide(for: "copy")
+            withAnimation(.easeInOut(duration: 0.15)) {
+                self.showCopyIndicator = false
+                self.notifyOverlayStateChanged()
+            }
         }
-        scheduleOverlayHide(for: "copy")
         
         // CRITICAL: If the user did not cycle to a different item (pressCount <= 1 and finalIndex == 0),
         // the pasteboard ALREADY contains the user's copied content in full original fidelity
@@ -293,28 +345,7 @@ extension MediaKeyManager {
             self.isProgrammaticPasteboardChange = false
         }
         
-        pasteboard.clearContents()
-        if let folder = selectedItem.folder {
-            let fileURL = URL(fileURLWithPath: folder).appendingPathComponent(selectedItem.text)
-            if FileManager.default.fileExists(atPath: fileURL.path) {
-                pasteboard.writeObjects([fileURL as NSURL])
-            } else {
-                pasteboard.setString(selectedItem.text, forType: .string)
-            }
-        } else {
-            if let img = selectedItem.imageData {
-                pasteboard.setData(img, forType: .tiff)
-            }
-            if let rtf = selectedItem.rtfData {
-                pasteboard.setData(rtf, forType: .rtf)
-            }
-            if let html = selectedItem.htmlData {
-                pasteboard.setData(html, forType: .html)
-            }
-            if selectedItem.imageData == nil {
-                pasteboard.setString(selectedItem.text, forType: .string)
-            }
-        }
+        writeClipboardItemToPasteboard(selectedItem, pasteboard: pasteboard)
         
         if let idx = self.clipboardHistory.firstIndex(where: { $0.id == selectedItem.id }) {
             var updatedItem = selectedItem
