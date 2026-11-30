@@ -47,13 +47,122 @@ struct ChangelogSettingsView: View {
                 Divider()
                     .padding(.bottom, 32)
                 
+                // Version 2.0.4 Area
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("VisorPro 2.0.4")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(.primary)
+                    
+                    Text("Improves rich clipboard & Cycle Paste reliability, cleans up Bluetooth Remembered Devices, and brings multi-display and stability fixes.")
+                        .font(.system(size: 14))
+                        .foregroundColor(.secondary)
+                        .padding(.bottom, 8)
+                    
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 24), GridItem(.flexible(), spacing: 24)], spacing: 32) {
+                        
+                        ChangelogCard(
+                            icon: "doc.on.clipboard.fill",
+                            title: "Rich Clipboard & Cycle Paste",
+                            description: "Preserves full formatting and local images deeper in clipboard history, prevents duplicate entries when pasting older items, and keeps Clipboard active even with Keyboard disabled.",
+                            preview: ZStack {
+                                RoundedRectangle(cornerRadius: 12)
+                                    .fill(Color.indigo.opacity(0.05))
+                                
+                                UniversalOverlayView(
+                                    isPreview: true,
+                                    forcedStyle: "default",
+                                    isExpanded: .constant(false),
+                                    showProgressBar: false,
+                                    barColor: .indigo,
+                                    customWidth: 188,
+                                    customHeight: 56,
+                                    isExpandable: false,
+                                    baseContent: {
+                                        HStack(alignment: .center, spacing: 12) {
+                                            Image(systemName: "photo.on.rectangle.angled")
+                                                .font(.system(size: 16, weight: .medium))
+                                                .foregroundColor(.indigo)
+                                                .frame(width: 24, height: 22)
+                                            
+                                            VStack(alignment: .leading, spacing: 5) {
+                                                RoundedRectangle(cornerRadius: 3)
+                                                    .fill(Color.secondary.opacity(0.4))
+                                                    .frame(width: 48, height: 6)
+                                                RoundedRectangle(cornerRadius: 3)
+                                                    .fill(Color.primary.opacity(0.5))
+                                                    .frame(width: 74, height: 8)
+                                            }
+                                            Spacer(minLength: 8)
+                                        }
+                                        .padding(.horizontal, 18)
+                                    },
+                                    expandedContent: {
+                                        EmptyView()
+                                    }
+                                )
+                                .scaleEffect(0.88)
+                            }
+                        )
+                        
+                        ChangelogCard(
+                            icon: "ladybug.fill",
+                            title: "Bluetooth & Stability Fixes",
+                            description: "Cleans system banners from Bluetooth Remembered Devices, fixes All Screens multi-monitor mode, Trash startup sizing, 100% battery sound, and general overlay stability.",
+                            preview: ZStack {
+                                RoundedRectangle(cornerRadius: 12)
+                                    .fill(Color.green.opacity(0.05))
+                                
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .fill(Color(NSColor.controlBackgroundColor))
+                                        .frame(width: 82, height: 60)
+                                        .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
+                                        .overlay(
+                                            VStack(alignment: .leading, spacing: 6) {
+                                                RoundedRectangle(cornerRadius: 2).fill(Color.secondary.opacity(0.2)).frame(width: 50, height: 4)
+                                                RoundedRectangle(cornerRadius: 2).fill(Color.secondary.opacity(0.2)).frame(width: 30, height: 4)
+                                                RoundedRectangle(cornerRadius: 2).fill(Color.secondary.opacity(0.2)).frame(width: 42, height: 4)
+                                            }.padding(12), alignment: .topLeading
+                                        )
+                                        .rotationEffect(.degrees(-8))
+                                        .offset(x: -10, y: 5)
+                                    
+                                    ZStack {
+                                        Image(systemName: "magnifyingglass")
+                                            .font(.system(size: 46, weight: .thin))
+                                            .foregroundColor(.primary.opacity(0.7))
+                                        
+                                        ZStack {
+                                            Circle()
+                                                .fill(Color.green.opacity(0.15))
+                                                .frame(width: 30, height: 30)
+                                                .blur(radius: 4)
+                                            
+                                            Image(systemName: "checkmark")
+                                                .font(.system(size: 15, weight: .bold))
+                                                .foregroundColor(.green)
+                                        }
+                                        .offset(x: -5, y: -5)
+                                    }
+                                    .shadow(color: .black.opacity(0.15), radius: 5, y: 4)
+                                    .offset(x: 6, y: -4)
+                                }
+                            }
+                        )
+                    }
+                }
+                .padding(.bottom, 40)
+                
+                Divider()
+                    .padding(.bottom, 32)
+                
                 // Version 2.0.3 Area
                 VStack(alignment: .leading, spacing: 16) {
                     Text("VisorPro 2.0.3")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundColor(.primary)
                     
-                    Text("Fixes disabled overlays re-appearing, adds Apple TV media detection, refines the AirPods iOS Card low-battery ring, and improves clipboard, Bluetooth, and multi-monitor reliability.")
+                    Text("Fixes disabled overlays re-appearing, adds Apple TV media detection, refines the AirPods iOS Card low-battery ring, and polishes PiP layering and layout.")
                         .font(.system(size: 14))
                         .foregroundColor(.secondary)
                         .padding(.bottom, 8)
@@ -310,96 +419,6 @@ struct ChangelogSettingsView: View {
                                     )
                                     .scaleEffect(0.76)
                                     .offset(y: -14)
-                                }
-                            }
-                        )
-                        
-                        ChangelogCard(
-                            icon: "doc.on.clipboard.fill",
-                            title: "Rich Clipboard & Cycle Paste",
-                            description: "Preserves full formatting and local images deeper in clipboard history, prevents duplicate entries when pasting older items, and keeps Clipboard active even with Keyboard disabled.",
-                            preview: ZStack {
-                                RoundedRectangle(cornerRadius: 12)
-                                    .fill(Color.indigo.opacity(0.05))
-                                
-                                UniversalOverlayView(
-                                    isPreview: true,
-                                    forcedStyle: "default",
-                                    isExpanded: .constant(false),
-                                    showProgressBar: false,
-                                    barColor: .indigo,
-                                    customWidth: 188,
-                                    customHeight: 56,
-                                    isExpandable: false,
-                                    baseContent: {
-                                        HStack(alignment: .center, spacing: 12) {
-                                            Image(systemName: "photo.on.rectangle.angled")
-                                                .font(.system(size: 16, weight: .medium))
-                                                .foregroundColor(.indigo)
-                                                .frame(width: 24, height: 22)
-                                            
-                                            VStack(alignment: .leading, spacing: 5) {
-                                                RoundedRectangle(cornerRadius: 3)
-                                                    .fill(Color.secondary.opacity(0.4))
-                                                    .frame(width: 48, height: 6)
-                                                RoundedRectangle(cornerRadius: 3)
-                                                    .fill(Color.primary.opacity(0.5))
-                                                    .frame(width: 74, height: 8)
-                                            }
-                                            Spacer(minLength: 8)
-                                        }
-                                        .padding(.horizontal, 18)
-                                    },
-                                    expandedContent: {
-                                        EmptyView()
-                                    }
-                                )
-                                .scaleEffect(0.88)
-                            }
-                        )
-                        
-                        ChangelogCard(
-                            icon: "ladybug.fill",
-                            title: "Bluetooth & Stability Fixes",
-                            description: "Cleans system banners from Bluetooth Remembered Devices, fixes All Screens multi-monitor mode, Trash startup sizing, 100% battery sound, and general overlay stability.",
-                            preview: ZStack {
-                                RoundedRectangle(cornerRadius: 12)
-                                    .fill(Color.green.opacity(0.05))
-                                
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .fill(Color(NSColor.controlBackgroundColor))
-                                        .frame(width: 82, height: 60)
-                                        .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
-                                        .overlay(
-                                            VStack(alignment: .leading, spacing: 6) {
-                                                RoundedRectangle(cornerRadius: 2).fill(Color.secondary.opacity(0.2)).frame(width: 50, height: 4)
-                                                RoundedRectangle(cornerRadius: 2).fill(Color.secondary.opacity(0.2)).frame(width: 30, height: 4)
-                                                RoundedRectangle(cornerRadius: 2).fill(Color.secondary.opacity(0.2)).frame(width: 42, height: 4)
-                                            }.padding(12), alignment: .topLeading
-                                        )
-                                        .rotationEffect(.degrees(-8))
-                                        .offset(x: -10, y: 5)
-                                    
-                                    ZStack {
-                                        Image(systemName: "magnifyingglass")
-                                            .font(.system(size: 46, weight: .thin))
-                                            .foregroundColor(.primary.opacity(0.7))
-                                        
-                                        ZStack {
-                                            Circle()
-                                                .fill(Color.green.opacity(0.15))
-                                                .frame(width: 30, height: 30)
-                                                .blur(radius: 4)
-                                            
-                                            Image(systemName: "checkmark")
-                                                .font(.system(size: 15, weight: .bold))
-                                                .foregroundColor(.green)
-                                        }
-                                        .offset(x: -5, y: -5)
-                                    }
-                                    .shadow(color: .black.opacity(0.15), radius: 5, y: 4)
-                                    .offset(x: 6, y: -4)
                                 }
                             }
                         )
