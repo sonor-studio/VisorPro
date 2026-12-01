@@ -247,7 +247,7 @@ struct WiFiOverlayView: View {
                                         if speedTestResult != nil {
                                             Image(systemName: "checkmark.circle.fill")
                                                 .font(.system(size: 12))
-                                                .foregroundColor(actionColor)
+                                                .foregroundColor(mediaKeyManager.effectiveOverlayStyle == "system" ? .primary : actionColor)
                                         }
                                     }
                                 }

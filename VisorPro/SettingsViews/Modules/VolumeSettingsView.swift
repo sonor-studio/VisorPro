@@ -101,11 +101,13 @@ struct VolumeSettingsView: View {
                             .padding(.leading, 4)
                     
                         VStack(spacing: 0) {
-                            CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .blue, title: "Allow Expansion", subtitle: "Allow overlay to expand and show list of audio devices") {
-                                Toggle("", isOn: $volumeAllowExpansion).labelsHidden()
+                            if mediaKeyManager.isExpansionEnabledForCurrentStyle {
+                                CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .blue, title: "Allow Expansion", subtitle: "Allow overlay to expand and show list of audio devices") {
+                                    Toggle("", isOn: $volumeAllowExpansion).labelsHidden()
+                                }
+                            
+                                Divider().padding(.leading, 40)
                             }
-                        
-                            Divider().padding(.leading, 40)
                         
                             CustomSettingsRow(icon: "hand.tap.fill", iconColor: .blue, title: "Allow Interactivity", subtitle: "Allow dragging to change volume and tapping to mute") {
                                 Toggle("", isOn: $volumeAllowInteractivity).labelsHidden()

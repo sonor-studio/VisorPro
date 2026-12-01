@@ -246,6 +246,14 @@ final class MenuBarManager: NSObject, NSMenuDelegate, NSMenuItemValidation {
         
         populateQuickToggles(into: quickTogglesMenu)
         
+        // Overlay Style Submenu
+        let overlayStyleItem = NSMenuItem(title: "Overlay Style", action: nil, keyEquivalent: "")
+        let overlayStyleMenu = NSMenu(title: "Overlay Style")
+        overlayStyleItem.submenu = overlayStyleMenu
+        menu.addItem(overlayStyleItem)
+        
+        populateOverlayStyles(into: overlayStyleMenu)
+        
         // Show Last Overlay
         let showLastItem = NSMenuItem(title: "Show Last Overlay", action: #selector(showLastOverlayAction), keyEquivalent: "")
         showLastItem.target = self
@@ -333,6 +341,24 @@ final class MenuBarManager: NSObject, NSMenuDelegate, NSMenuItemValidation {
         item.target = self
         item.state = isOn ? .on : .off
         menu.addItem(item)
+    }
+    
+    private func populateOverlayStyles(into subMenu: NSMenu) {
+        let currentStyle = MediaKeyManager.shared.overlayStyle
+        let availableStyles: [OverlayStyle]
+        if #available(macOS 26.0, *) {
+            availableStyles = [.defaultStyle, .capsule, .system, .classic]
+        } else {
+            availableStyles = [.defaultStyle, .system]
+        }
+        
+        for style in availableStyles {
+            let item = NSMenuItem(title: style.displayName, action: #selector(selectOverlayStyle(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = style.rawValue
+            item.state = (currentStyle == style.rawValue) ? .on : .off
+            subMenu.addItem(item)
+        }
     }
     
     // MARK: - NSMenuItemValidation
@@ -440,6 +466,12 @@ final class MenuBarManager: NSObject, NSMenuDelegate, NSMenuItemValidation {
               var settings = MediaKeyManager.shared.accessorySettings[key] else { return }
         settings.enableOverlay.toggle()
         MediaKeyManager.shared.accessorySettings[key] = settings
+    }
+    
+    @objc private func selectOverlayStyle(_ sender: NSMenuItem) {
+        guard let styleValue = sender.representedObject as? String else { return }
+        MediaKeyManager.shared.overlayStyle = styleValue
+        MediaKeyManager.shared.notifyOverlayStateChanged()
     }
     
     @objc private func showLastOverlayAction() {

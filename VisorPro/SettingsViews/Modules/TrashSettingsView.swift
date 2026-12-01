@@ -167,29 +167,31 @@ struct TrashSettingsView: View {
                         }
                         
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Behavior")
-                                .font(.headline)
-                                .foregroundColor(.secondary)
-                                .padding(.leading, 4)
-                            
-                            VStack(spacing: 0) {
-                                CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .orange, title: "Allow Trash Full Expansion", subtitle: "Allow Trash is Full overlay to expand and show items") {
-                                    Toggle("", isOn: $trashAllowExpansion).labelsHidden()
-                                }
+                            if mediaKeyManager.isExpansionEnabledForCurrentStyle {
+                                Text("Behavior")
+                                    .font(.headline)
+                                    .foregroundColor(.secondary)
+                                    .padding(.leading, 4)
                                 
-                                Divider().padding(.leading, 48)
-                                
-                                CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .orange, title: "Allow File Deleted Expansion", subtitle: "Allow File Deleted overlay to expand and show file details") {
-                                    Toggle("", isOn: $fileDeletedAllowExpansion).labelsHidden()
+                                VStack(spacing: 0) {
+                                    CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .orange, title: "Allow Trash Full Expansion", subtitle: "Allow Trash is Full overlay to expand and show items") {
+                                        Toggle("", isOn: $trashAllowExpansion).labelsHidden()
+                                    }
+                                    
+                                    Divider().padding(.leading, 48)
+                                    
+                                    CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .orange, title: "Allow File Deleted Expansion", subtitle: "Allow File Deleted overlay to expand and show file details") {
+                                        Toggle("", isOn: $fileDeletedAllowExpansion).labelsHidden()
+                                    }
                                 }
+                                .toggleStyle(.switch)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                                .cornerRadius(10)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
+                                )
                             }
-                            .toggleStyle(.switch)
-                            .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
-                            .cornerRadius(10)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10)
-                                    .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
-                            )
                         }
                         
                         if overlayPositionMode == "custom" && mediaKeyManager.supportsOverlayPosition {

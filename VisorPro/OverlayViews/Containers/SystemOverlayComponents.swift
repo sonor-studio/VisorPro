@@ -1,16 +1,38 @@
 import SwiftUI
 
+private struct IsSystemOverlayStyleKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
+private struct IsClassicOverlayStyleKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
+extension EnvironmentValues {
+    var isSystemOverlayStyle: Bool {
+        get { self[IsSystemOverlayStyleKey.self] }
+        set { self[IsSystemOverlayStyleKey.self] = newValue }
+    }
+
+    var isClassicOverlayStyle: Bool {
+        get { self[IsClassicOverlayStyleKey.self] }
+        set { self[IsClassicOverlayStyleKey.self] = newValue }
+    }
+}
+
 // MARK: - System Glass Background Modifier (macOS < 26 fallback)
 /// Fallback material for macOS < 26 where GlassEffectContainer is not available.
 /// On macOS 26+, the System overlay is wrapped directly in GlassEffectContainer
 /// and the child uses .glassEffect(.clear) — this modifier is not applied there.
 struct SystemGlassBackgroundModifier: ViewModifier {
     var isPreview: Bool = false
+    var cornerRadius: CGFloat? = nil
     @Environment(\.colorScheme) var colorScheme
 
     func body(content: Content) -> some View {
+        let shape = cornerRadius.map { AnyShape(RoundedRectangle(cornerRadius: $0, style: .continuous)) } ?? AnyShape(Capsule())
         content
-            .background(AlwaysActiveVisualEffectView(material: .popover, blendingMode: .behindWindow).clipShape(Capsule()))
+            .background(AlwaysActiveVisualEffectView(material: .popover, blendingMode: .behindWindow).clipShape(shape))
     }
 }
 
@@ -20,6 +42,7 @@ struct SystemSegmentedSliderBar: View, Animatable {
     var progress: CGFloat
     var activeColor: Color
     var inactiveColor: Color
+    var trackWidth: CGFloat = 214.5
 
     var animatableData: CGFloat {
         get { progress }
@@ -28,8 +51,9 @@ struct SystemSegmentedSliderBar: View, Animatable {
 
     var body: some View {
         let totalSteps = 16
-        let trackWidth: CGFloat = 214.5
         let trackHeight: CGFloat = 4.0
+        let spacing: CGFloat = 1.5
+        let segmentWidth = max(1.0, (trackWidth - CGFloat(totalSteps - 1) * spacing) / CGFloat(totalSteps))
         let activeWidth = max(0, min(trackWidth, trackWidth * progress))
 
         ZStack(alignment: .leading) {
@@ -43,10 +67,10 @@ struct SystemSegmentedSliderBar: View, Animatable {
         }
         .frame(width: trackWidth, height: trackHeight)
         .mask(
-            HStack(spacing: 1.5) {
+            HStack(spacing: spacing) {
                 ForEach(0..<totalSteps, id: \.self) { _ in
                     Rectangle()
-                        .frame(width: 12.0, height: trackHeight)
+                        .frame(width: segmentWidth, height: trackHeight)
                 }
             }
         )

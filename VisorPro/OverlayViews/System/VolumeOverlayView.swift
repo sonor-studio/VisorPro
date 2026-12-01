@@ -160,21 +160,21 @@ struct VolumeOverlayView: View {
             fillCenter: volumeFillCenter,
             isMuted: actualIsMuted,
             supportDragGesture: volumeAllowInteractivity,
-            onDrag: { v in
+            onDrag: volumeAllowInteractivity ? { v in
                 if isPreview {
                     previewVolume = Int(v * 100)
                     _animatedVolumeProgress = v
                 } else {
                     mediaKeyManager.setVolume(to: Int(v * 100))
                 }
-            },
-            onLeftTap: {
+            } : nil,
+            onLeftTap: volumeAllowInteractivity ? {
                 if isPreview {
                     previewIsMuted.toggle()
                 } else {
                     mediaKeyManager.toggleVolumeMute()
                 }
-            },
+            } : nil,
             onRightTap: nil,
             onSimpleTap: nil,
             isExpandable: volumeAllowExpansion,

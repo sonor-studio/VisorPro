@@ -132,11 +132,13 @@ struct ClipboardSettingsView: View {
                                     .padding(.leading, 4)
                             
                                 VStack(spacing: 0) {
-                                    CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .blue, title: "Allow Expansion", subtitle: "Allow overlay to expand and show clipboard preview") {
-                                        Toggle("", isOn: $copyAllowExpansion).labelsHidden()
+                                    if mediaKeyManager.isExpansionEnabledForCurrentStyle {
+                                        CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .blue, title: "Allow Expansion", subtitle: "Allow overlay to expand and show clipboard preview") {
+                                            Toggle("", isOn: $copyAllowExpansion).labelsHidden()
+                                        }
+                                        
+                                        Divider().padding(.leading, 40)
                                     }
-                                    
-                                    Divider().padding(.leading, 40)
                                     
                                     CustomSettingsRow(icon: "eye", iconColor: .blue, title: "Enable Preview", subtitle: "Show preview button for items in history") {
                                         Toggle("", isOn: $clipboardEnablePreview).labelsHidden()

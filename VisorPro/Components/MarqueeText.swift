@@ -10,6 +10,8 @@ struct MarqueeText: View {
     @State private var textWidth: CGFloat = 0
     @State private var containerWidth: CGFloat = 0
     @State private var animationId: UUID = UUID()
+    @State private var restartWorkItem: DispatchWorkItem? = nil
+    @State private var resetToken: Int = 0
     
     private var isOverflowing: Bool {
         containerWidth > 0 && textWidth > containerWidth + 1.0
@@ -31,7 +33,7 @@ struct MarqueeText: View {
                     DispatchQueue.main.async {
                         if abs(geo.size.width - containerWidth) > 0.5 {
                             containerWidth = geo.size.width
-                            restartAnimation()
+                            scheduleRestartAnimation()
                         }
                     }
                     return Color.clear
@@ -56,11 +58,13 @@ struct MarqueeText: View {
                             }
                         )
                         .offset(x: isOverflowing ? offset : 0)
+                        .animation(nil, value: isOverflowing)
+                        .id("\(text)_\(resetToken)")
                 },
                 alignment: effectiveAlignment
             )
+            .animation(nil, value: effectiveAlignment)
             .clipped()
-            .id(text)
             .onAppear {
                 restartAnimation()
             }
@@ -73,7 +77,25 @@ struct MarqueeText: View {
     }
     
     private func stopAnimation() {
+        restartWorkItem?.cancel()
+        restartWorkItem = nil
         animationId = UUID()
+    }
+
+    private func scheduleRestartAnimation() {
+        stopAnimation()
+        var t = Transaction(animation: nil)
+        t.disablesAnimations = true
+        withTransaction(t) {
+            offset = 0
+            resetToken += 1
+        }
+        guard isOverflowing else { return }
+        let work = DispatchWorkItem {
+            restartAnimation()
+        }
+        restartWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.38, execute: work)
     }
     
     private func restartAnimation() {

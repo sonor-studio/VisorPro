@@ -136,6 +136,8 @@ struct LanguageRowView: View {
     let onSelect: () -> Void
     
     @State private var isHovering = false
+    @Environment(\.isSystemOverlayStyle) private var isSystemStyle
+    @Environment(\.isClassicOverlayStyle) private var isClassicStyle
     
     var body: some View {
         Button(action: onSelect) {
@@ -147,14 +149,21 @@ struct LanguageRowView: View {
                 if layout.isSelected || (isPreview && layout.name == "English (US)") {
                     Image(systemName: "checkmark")
                         .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(tintColor)
+                        .foregroundColor((isSystemStyle || isClassicStyle) ? .primary : tintColor)
                 }
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 12)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isHovering ? Color.primary.opacity(0.08) : Color.clear)
+                Group {
+                    if isSystemStyle {
+                        Capsule()
+                            .fill(isHovering ? Color.primary.opacity(0.10) : Color.clear)
+                    } else {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(isHovering ? Color.primary.opacity(0.08) : Color.clear)
+                    }
+                }
             )
             .contentShape(Rectangle())
         }

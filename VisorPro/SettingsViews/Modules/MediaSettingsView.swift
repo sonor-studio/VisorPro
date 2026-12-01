@@ -111,11 +111,13 @@ struct MediaSettingsView: View {
                             .padding(.leading, 4)
                     
                         VStack(spacing: 0) {
-                            CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .red, title: "Allow Expansion", subtitle: "Allow overlay to expand and show playback controls") {
-                                Toggle("", isOn: $mediaAllowExpansion).labelsHidden()
+                            if mediaKeyManager.isExpansionEnabledForCurrentStyle {
+                                CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .red, title: "Allow Expansion", subtitle: "Allow overlay to expand and show playback controls") {
+                                    Toggle("", isOn: $mediaAllowExpansion).labelsHidden()
+                                }
+                            
+                                Divider().padding(.leading, 40)
                             }
-                        
-                            Divider().padding(.leading, 40)
                         
                             CustomSettingsRow(icon: "hand.tap.fill", iconColor: .red, title: "Allow Interactivity", subtitle: "Allow dragging to seek and tapping to play/pause") {
                                 Toggle("", isOn: $mediaAllowInteractivity).labelsHidden()

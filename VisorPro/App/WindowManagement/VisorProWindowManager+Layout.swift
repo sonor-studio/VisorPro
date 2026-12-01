@@ -249,20 +249,20 @@ extension VisorProWindowManager {
             pillWidth = 140
             pillHeight = 38
         } else if style == "classic" {
-            pillWidth = 200
-            pillHeight = 200
+            pillWidth = max(0, panel.frame.width - margin)
+            pillHeight = max(0, panel.frame.height - margin)
         } else if isSystemPill {
-            pillWidth = max(0, panel.frame.width - 10.0)
-            pillHeight = max(0, panel.frame.height - 10.0)
+            pillWidth = max(0, panel.frame.width - (VisorProWindowManager.systemSidePadding * 2))
+            pillHeight = max(0, panel.frame.height - VisorProWindowManager.systemTopPadding - VisorProWindowManager.systemBottomPadding)
         } else {
             pillWidth = max(0, panel.frame.width - margin)
             pillHeight = max(0, panel.frame.height - margin)
         }
 
-        let localX: CGFloat = isSystemPill ? 5.0 : ((panel.frame.width - pillWidth) / 2)
+        let localX: CGFloat = isSystemPill ? VisorProWindowManager.systemSidePadding : ((panel.frame.width - pillWidth) / 2)
         let localY: CGFloat
         if isSystemPill {
-            localY = 6.0
+            localY = VisorProWindowManager.systemBottomPadding
         } else if let overlayPanel = panel as? VisorProOverlayPanel {
             switch overlayPanel.anchorMode {
             case .top:

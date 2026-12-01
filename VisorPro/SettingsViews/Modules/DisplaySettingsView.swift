@@ -100,25 +100,27 @@ struct DisplaySettingsView: View {
                                     .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
                             )
                         
-                            Text("Behavior")
-                                .font(.headline)
-                                .foregroundColor(.secondary)
-                                .padding(.top, 10)
-                                .padding(.bottom, 4)
-                                .padding(.leading, 4)
-                        
-                            VStack(spacing: 0) {
-                                CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .blue, title: "Allow Expansion", subtitle: "Allow overlay to expand and show display details") {
-                                    Toggle("", isOn: $displayAllowExpansion).labelsHidden()
+                            if mediaKeyManager.isExpansionEnabledForCurrentStyle {
+                                Text("Behavior")
+                                    .font(.headline)
+                                    .foregroundColor(.secondary)
+                                    .padding(.top, 10)
+                                    .padding(.bottom, 4)
+                                    .padding(.leading, 4)
+                            
+                                VStack(spacing: 0) {
+                                    CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .blue, title: "Allow Expansion", subtitle: "Allow overlay to expand and show display details") {
+                                        Toggle("", isOn: $displayAllowExpansion).labelsHidden()
+                                    }
                                 }
+                                .toggleStyle(.switch)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                                .cornerRadius(10)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
+                                )
                             }
-                            .toggleStyle(.switch)
-                            .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
-                            .cornerRadius(10)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10)
-                                    .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
-                            )
                         
                             Group {
                                 if overlayPositionMode == "custom" && mediaKeyManager.supportsOverlayPosition {

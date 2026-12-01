@@ -69,6 +69,18 @@ class MediaKeyManager: ObservableObject {
     @AppStorage("overlayStyle") var overlayStyle: String = "default"
     @AppStorage("centerSystemOverlayOnFullScreen") var centerSystemOverlayOnFullScreen: Bool = true
     @AppStorage("systemMenuBarIconTransform") var systemMenuBarIconTransform: Bool = true
+    @AppStorage("enableSystemExpansion") var enableSystemExpansion: Bool = true
+    @AppStorage("enableClassicExpansion") var enableClassicExpansion: Bool = true
+
+    var isExpansionEnabledForCurrentStyle: Bool {
+        let effective = effectiveOverlayStyle
+        if effective == "system" {
+            return enableSystemExpansion
+        } else if effective == "classic" {
+            return enableClassicExpansion
+        }
+        return true
+    }
 
     @AppStorage("maxSimultaneousNotifications") var maxSimultaneousNotifications: Int = 5
     @AppStorage("clipboardEnableHistory") var clipboardEnableHistory: Bool = true

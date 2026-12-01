@@ -53,6 +53,8 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
     var systemRightRingValue: Int? = nil
     var systemRightRingProgress: Double? = nil
     var systemRightRingColor: Color? = nil
+    var systemRightRingText: String? = nil
+    var systemOnRightRingTap: (() -> Void)? = nil
     var systemRightAppBundleId: String? = nil
     var systemRightAirPodsTrio: (left: Int?, leftCharging: Bool, caseBat: Int?, caseCharging: Bool, right: Int?, rightCharging: Bool)? = nil
 
@@ -126,11 +128,19 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
     var body: some View {
         let rawActiveStyle = forcedStyle ?? overlayForcedStyle ?? mediaKeyManager.effectiveOverlayStyle
         let activeStyle = OverlayStyle.effectiveStyle(for: rawActiveStyle)
+        let effectiveIsExpandable: Bool = {
+            if activeStyle == "system" {
+                return isExpandable && mediaKeyManager.enableSystemExpansion
+            } else if activeStyle == "classic" {
+                return isExpandable && mediaKeyManager.enableClassicExpansion
+            }
+            return isExpandable
+        }()
         if activeStyle == "system" {
             let defaultTitle = resolvedDefaultTitle()
             let defaultSubtitle = resolvedDefaultSubtitle(isBattery: false)
 
-            let hasTrailingItem = (systemRightButtonIcon != nil && (systemOnRightButtonTap != nil || onRightTap != nil)) || (systemRightRingValue != nil) || (systemRightAppBundleId != nil)
+            let hasTrailingItem = (systemRightButtonIcon != nil && (systemOnRightButtonTap != nil || onRightTap != nil)) || (systemRightRingValue != nil) || (systemRightRingProgress != nil) || (systemRightAppBundleId != nil)
             let resolvedWidth: CGFloat = {
                 if systemRightAirPodsTrio != nil {
                     return max(customWidth, 260)
@@ -143,6 +153,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
             let resolvedHeight: CGFloat = hasTrailingItem ? 52 : min(customHeight, 52)
 
             UniversalSystemOverlayView(
+                isExpanded: $isExpanded,
                 isPreview: isPreview,
                 icon: minimalIcon,
                 title: defaultTitle,
@@ -157,16 +168,26 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
                 customHeight: resolvedHeight,
                 allowCloseButton: allowCloseButton,
                 keepAliveId: keepAliveId,
+                isExpandable: effectiveIsExpandable,
+                expandUpwards: false,
+                fixedExpandedHeight: fixedExpandedHeight,
                 rightButtonIcon: systemRightButtonIcon,
                 rightButtonColor: systemRightButtonColor ?? barColor,
                 onRightButtonTap: systemOnRightButtonTap ?? onRightTap,
                 rightRingValue: systemRightRingValue,
                 rightRingProgress: systemRightRingProgress,
                 rightRingColor: systemRightRingColor ?? barColor,
+                rightRingText: systemRightRingText,
+                onRightRingTap: systemOnRightRingTap,
                 rightAppBundleId: systemRightAppBundleId,
                 rightAirPodsTrio: systemRightAirPodsTrio,
+                supportDragGesture: supportDragGesture,
                 onDrag: onDrag,
-                onLeftTap: onLeftTap
+                onLeftTap: onLeftTap,
+                onSimpleTap: onSimpleTap,
+                expandedContent: {
+                    expandedContent()
+                }
             )
             .id("system_overlay")
         } else if activeStyle == "capsule" {
@@ -222,12 +243,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
             }()
 
             let classicSimpleTap: (() -> Void)? = {
-                if keepAliveId == "media" {
-                    return {
-                        MediaKeyManager.shared.simulatePlayPause()
-                    }
-                }
-                if keepAliveId == "capsLock" || keepAliveId == "theme" || keepAliveId == "language" {
+                if keepAliveId == "media" || keepAliveId == "capsLock" || keepAliveId == "theme" || keepAliveId == "language" {
                     return onSimpleTap
                 }
                 if keepAliveId == "fileDeleted" {
@@ -240,6 +256,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
             }()
 
             UniversalClassicOverlayView(
+                isExpanded: $isExpanded,
                 isPreview: isPreview,
                 icon: minimalIcon,
                 title: defaultTitle,
@@ -256,12 +273,17 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
                 customCornerRadius: customCornerRadius,
                 allowCloseButton: allowCloseButton,
                 keepAliveId: keepAliveId,
+                isExpandable: effectiveIsExpandable,
+                fixedExpandedHeight: fixedExpandedHeight,
                 supportDragGesture: supportDragGesture,
                 onDrag: onDrag,
                 onLeftTap: classicLeftTap,
                 onSimpleTap: classicSimpleTap,
                 baseContent: {
                     AnyView(baseContent())
+                },
+                expandedContent: {
+                    expandedContent()
                 }
             )
             .id("classic_overlay")

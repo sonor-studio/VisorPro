@@ -123,6 +123,7 @@ struct MediaOverlayView: View {
     }
     
     @State private var isExpanded: Bool = false
+    @AppStorage("mediaSystemRingShowElapsed") private var showElapsedInRing: Bool = true
     @State private var isDragging: Bool = false
     @State private var dragStartElapsed: Double = 0.0
     @State private var dragStartX: CGFloat = 0.0
@@ -133,6 +134,24 @@ struct MediaOverlayView: View {
         let width: CGFloat = 260
         let height: CGFloat = 72
         let mediaPos = MediaKeyManager.shared.getOverlayPosition(for: "mediaOverlayPosition")
+        let remainingSeconds = max(0, Int(actualDuration - localElapsed))
+        let elapsedSeconds = max(0, Int(localElapsed))
+        let formatShortTime: (Int) -> String = { total in
+            if total >= 3600 {
+                return "\(total / 3600)h"
+            } else if total >= 60 {
+                return "\(total / 60)m"
+            } else {
+                return "\(total)s"
+            }
+        }
+        let showExpandedRing = isExpanded && actualDuration > 0
+        let ringProgressValue = showElapsedInRing
+            ? max(0.0, min(1.0, playbackProgress))
+            : max(0.0, min(1.0, 1.0 - playbackProgress))
+        let ringDisplayText = showElapsedInRing
+            ? formatShortTime(elapsedSeconds)
+            : formatShortTime(remainingSeconds)
         
         return UniversalOverlayView(
             isPreview: isPreview,
@@ -144,7 +163,7 @@ struct MediaOverlayView: View {
             customWidth: width,
             customHeight: height,
             supportDragGesture: mediaAllowInteractivity,
-            onDrag: { v in
+            onDrag: mediaAllowInteractivity ? { v in
                 let newTime = Double(v) * actualDuration
                 localElapsed = newTime
                 if isPreview {
@@ -152,13 +171,13 @@ struct MediaOverlayView: View {
                 } else {
                     mediaKeyManager.simulateSeek(to: newTime)
                 }
-            },
-            onLeftTap: {
+            } : nil,
+            onLeftTap: mediaAllowInteractivity ? {
                 if !isPreview {
                     mediaKeyManager.openMediaApp()
                 }
-            },
-            onSimpleTap: {
+            } : nil,
+            onSimpleTap: mediaAllowInteractivity ? {
                 if isPreview {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                         if actualAction == "resume" {
@@ -170,7 +189,7 @@ struct MediaOverlayView: View {
                 } else {
                     mediaKeyManager.simulatePlayPause()
                 }
-            },
+            } : nil,
             isExpandable: mediaAllowExpansion,
             expandUpwards: mediaPos.hasPrefix("bottom"),
             keepAliveId: "media",
@@ -180,9 +199,9 @@ struct MediaOverlayView: View {
             systemTitle: actualTitle,
             systemSubtitle: actualArtist,
             systemTertiaryText: actionStatusText,
-            systemRightButtonIcon: actualIsPlaying ? "pause.fill" : "play.fill",
+            systemRightButtonIcon: (isExpanded || !mediaAllowInteractivity) ? nil : (actualIsPlaying ? "pause.fill" : "play.fill"),
             systemRightButtonColor: actualIsPlaying ? Color.blue : Color.green,
-            systemOnRightButtonTap: {
+            systemOnRightButtonTap: (isExpanded || !mediaAllowInteractivity) ? nil : {
                 if isPreview {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                         internalPreviewAction = (actualAction == "resume" ? "pause" : "resume")
@@ -191,6 +210,14 @@ struct MediaOverlayView: View {
                     mediaKeyManager.simulatePlayPause()
                 }
             },
+            systemRightRingProgress: showExpandedRing ? ringProgressValue : nil,
+            systemRightRingColor: .primary,
+            systemRightRingText: showExpandedRing ? ringDisplayText : nil,
+            systemOnRightRingTap: showExpandedRing ? {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showElapsedInRing.toggle()
+                }
+            } : nil,
             baseContent: {
                 HStack(alignment: .center, spacing: 14) {
                     Image(systemName: actionIcon)

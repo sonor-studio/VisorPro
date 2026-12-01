@@ -44,6 +44,9 @@ struct SingleOverlayContainer: View {
         let anim = UserDefaults.standard.string(forKey: "overlayAnimationType") ?? "fluid_bounce"
         let currentPos = MediaKeyManager.shared.getOverlayPosition(for: VisorProWindowManager.positionKey(for: overlay.id))
         let isTop = currentPos.hasPrefix("top") || (MediaKeyManager.shared.effectiveOverlayStyle == "system")
+        let isSystemPillEntry = (MediaKeyManager.shared.effectiveOverlayStyle == "system") && !(overlay.type == .airpodsGroupBattery && MediaKeyManager.shared.airPodsSettings().caseOpenStyle == "iosCard")
+        let topSlideOffset: CGFloat = isSystemPillEntry ? -8.0 : -20.0
+        let topBounceOffset: CGFloat = isSystemPillEntry ? -8.0 : -24.0
 
         switch anim {
         case "system":
@@ -58,7 +61,7 @@ struct SingleOverlayContainer: View {
             _appearScaleX = State(initialValue: 0.0846)
             _appearScaleY = State(initialValue: 0.4231)
             _appearBlur = State(initialValue: 0.0)
-            _appearOffset = State(initialValue: isTop ? -24.0 : 24.0)
+            _appearOffset = State(initialValue: isTop ? topBounceOffset : 24.0)
             _appearAngle = State(initialValue: 0.0)
             _appearOpacity = State(initialValue: 0.0)
             _appearCornerRadius = State(initialValue: 26.0)
@@ -74,7 +77,7 @@ struct SingleOverlayContainer: View {
             _appearScaleX = State(initialValue: 0.3)
             _appearScaleY = State(initialValue: 0.3)
             _appearBlur = State(initialValue: 0.0)
-            _appearOffset = State(initialValue: isTop ? -20.0 : 20.0)
+            _appearOffset = State(initialValue: isTop ? topSlideOffset : 20.0)
             _appearAngle = State(initialValue: 0.0)
             _appearOpacity = State(initialValue: 0.0)
             _appearCornerRadius = State(initialValue: 26.0)
@@ -106,7 +109,7 @@ struct SingleOverlayContainer: View {
             _appearScaleX = State(initialValue: 0.75)
             _appearScaleY = State(initialValue: 0.35)
             _appearBlur = State(initialValue: 0.0)
-            _appearOffset = State(initialValue: isTop ? -20.0 : 20.0)
+            _appearOffset = State(initialValue: isTop ? topSlideOffset : 20.0)
             _appearAngle = State(initialValue: 0.0)
             _appearOpacity = State(initialValue: 0.0)
             _appearCornerRadius = State(initialValue: 26.0)
@@ -114,7 +117,7 @@ struct SingleOverlayContainer: View {
             _appearScaleX = State(initialValue: 1.0)
             _appearScaleY = State(initialValue: 1.0)
             _appearBlur = State(initialValue: 0.0)
-            _appearOffset = State(initialValue: isTop ? -20.0 : 20.0)
+            _appearOffset = State(initialValue: isTop ? topSlideOffset : 20.0)
             _appearAngle = State(initialValue: 0.0)
             _appearOpacity = State(initialValue: 0.0)
             _appearCornerRadius = State(initialValue: 26.0)
@@ -131,8 +134,9 @@ struct SingleOverlayContainer: View {
             return settings.caseOpenStyle == "iosCard"
         }()
         let isSystemPill = (mediaKeyManager.effectiveOverlayStyle == "system") && !isAirPodsIOSCard
-        let isTop = isSystemPill || currentPos.hasPrefix("top")
-        let isBottom = currentPos.hasPrefix("bottom")
+        let isClassicStyle = (mediaKeyManager.effectiveOverlayStyle == "classic") && !isAirPodsIOSCard
+        let isTop = isSystemPill || (!isClassicStyle && currentPos.hasPrefix("top"))
+        let isBottom = isClassicStyle || currentPos.hasPrefix("bottom")
         let positionAnchor: UnitPoint = isTop ? .top : (isBottom ? .bottom : .center)
         let rotationAnchor: UnitPoint = (animType == "flip") ? .top : positionAnchor
         let scaleAnchor: UnitPoint = (animType == "unfold") ? .top : positionAnchor
@@ -160,7 +164,12 @@ struct SingleOverlayContainer: View {
         }
         .padding(
             isSystemPill
-            ? EdgeInsets(top: 4, leading: 5, bottom: 6, trailing: 5)
+            ? EdgeInsets(
+                top: VisorProWindowManager.systemTopPadding,
+                leading: VisorProWindowManager.systemSidePadding,
+                bottom: VisorProWindowManager.systemBottomPadding,
+                trailing: VisorProWindowManager.systemSidePadding
+            )
             : EdgeInsets(top: VisorProWindowManager.panelPadding, leading: VisorProWindowManager.panelPadding, bottom: VisorProWindowManager.panelPadding, trailing: VisorProWindowManager.panelPadding)
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isTop ? .top : (isBottom ? .bottom : .center))
@@ -251,6 +260,9 @@ struct SingleOverlayContainer: View {
         .onChange(of: stateRelay.closingPanels.contains(overlay.id)) { oldValue, isClosing in
             let currentPos = MediaKeyManager.shared.getOverlayPosition(for: VisorProWindowManager.positionKey(for: overlay.id))
             let isTop = currentPos.hasPrefix("top") || (mediaKeyManager.effectiveOverlayStyle == "system")
+            let isSysPillExit = (mediaKeyManager.effectiveOverlayStyle == "system") && !(overlay.type == .airpodsGroupBattery && MediaKeyManager.shared.airPodsSettings().caseOpenStyle == "iosCard")
+            let topExitSlide: CGFloat = isSysPillExit ? -8.0 : -20.0
+            let topExitBounce: CGFloat = isSysPillExit ? -8.0 : -24.0
             if isClosing {
                 if animType == "system" {
                     withAnimation(.easeIn(duration: 0.16)) {
@@ -271,7 +283,7 @@ struct SingleOverlayContainer: View {
                     withAnimation(.easeIn(duration: 0.20)) {
                         appearScaleX = 0.3
                         appearScaleY = 0.3
-                        appearOffset = isTop ? -24.0 : 24.0
+                        appearOffset = isTop ? topExitBounce : 24.0
                         appearBlur = 0.0
                         appearOpacity = 0.0
                     }
@@ -281,7 +293,7 @@ struct SingleOverlayContainer: View {
                         appearScaleY = 0.4231
                         appearBlur = 0.0
                         appearCornerRadius = 26.0
-                        appearOffset = isTop ? -24.0 : 24.0
+                        appearOffset = isTop ? topExitBounce : 24.0
                         appearOpacity = 0.0
                     }
                 } else if animType == "ripple" {
@@ -308,14 +320,14 @@ struct SingleOverlayContainer: View {
                     withAnimation(.easeIn(duration: 0.20)) {
                         appearScaleX = 0.75
                         appearScaleY = 0.35
-                        appearOffset = isTop ? -20.0 : 20.0
+                        appearOffset = isTop ? topExitSlide : 20.0
                         appearBlur = 0.0
                         appearOpacity = 0.0
                     }
                 } else {
                     // Default Fade (Slide out to top with fade)
                     withAnimation(.easeIn(duration: 0.18)) {
-                        appearOffset = isTop ? -20.0 : 20.0
+                        appearOffset = isTop ? topExitSlide : 20.0
                         appearOpacity = 0.0
                     }
                 }

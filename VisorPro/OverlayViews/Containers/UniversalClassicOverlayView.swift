@@ -8,10 +8,11 @@ import SwiftUI
 /// - Glyph centre: exactly 84 pt below the bezel's top.
 /// - Level Bar: 16 segments, 9 pt wide, 1 pt apart, 6 pt tall, exactly 160 pt below the bezel's top on a darker track.
 /// - Non-level / status bezels: No bottom bar; icon and content are placed dead-center in the 200 × 200 bezel.
-struct UniversalClassicOverlayView: View {
+struct UniversalClassicOverlayView<ExpandedContent: View>: View {
     @Environment(\.colorScheme) var colorScheme
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     
+    @Binding var isExpanded: Bool
     var isPreview: Bool = false
     var icon: String? = nil
     var title: String? = nil
@@ -28,19 +29,26 @@ struct UniversalClassicOverlayView: View {
     var customCornerRadius: CGFloat? = nil
     var allowCloseButton: Bool = true
     var keepAliveId: String? = nil
+    var isExpandable: Bool = true
+    var fixedExpandedHeight: CGFloat? = nil
     var supportDragGesture: Bool = false
     var onDrag: ((CGFloat) -> Void)? = nil
     var onLeftTap: (() -> Void)? = nil
     var onSimpleTap: (() -> Void)? = nil
     var baseContent: (() -> AnyView)? = nil
+    @ViewBuilder var expandedContent: () -> ExpandedContent
     
     @State private var isHovering: Bool = false
     @State private var isCloseButtonHovered: Bool = false
     @State private var isDraggingSlider: Bool = false
     @State private var dragProgress: CGFloat? = nil
+    @State private var expandedHeight: CGFloat = 0
+    @State private var expandedKeepAliveTimer: Timer? = nil
+    @State private var lastTapTime: CFTimeInterval = 0
     
     @AppStorage("enableCloseButton") private var enableCloseButton = true
     @AppStorage("closeButtonOnRight") private var closeButtonOnRight = false
+    @AppStorage("enableBouncyExpansion") private var enableBouncyExpansion = true
     
     private var isLightMode: Bool {
         if mediaKeyManager.overlayTheme == "light" {
@@ -112,15 +120,16 @@ struct UniversalClassicOverlayView: View {
         18.0
     }
     
-    private func triggerKeepAlive(hoveringOverride: Bool? = nil) {
+    private func triggerKeepAlive(hoveringOverride: Bool? = nil, expandedOverride: Bool? = nil) {
         guard let id = keepAliveId, !isPreview else { return }
-        let shouldKeepAlive = hoveringOverride ?? isHovering
+        let shouldHover = hoveringOverride ?? isHovering
+        let currentExpanded = expandedOverride ?? isExpanded
         DispatchQueue.main.async {
             var transaction = Transaction(animation: nil)
             transaction.disablesAnimations = true
             withTransaction(transaction) {
-                mediaKeyManager.keepAlive(for: id, isHovering: shouldKeepAlive)
-                mediaKeyManager.setActualHover(for: id, isHovering: shouldKeepAlive)
+                mediaKeyManager.keepAlive(for: id, isHovering: shouldHover || currentExpanded)
+                mediaKeyManager.setActualHover(for: id, isHovering: shouldHover)
             }
         }
     }
@@ -128,78 +137,223 @@ struct UniversalClassicOverlayView: View {
     var body: some View {
         let isSurvey = keepAliveId == "survey"
         let isAirPodsGroup = keepAliveId == "airpodsGroupBattery"
-        let w: CGFloat = (isSurvey || isAirPodsGroup) ? 260 : 200
-        let h: CGFloat = isSurvey ? customHeight : (isAirPodsGroup ? 140 : 200)
+        let baseW: CGFloat = (isSurvey || isAirPodsGroup) ? 260 : 200
+        let baseH: CGFloat = isSurvey ? customHeight : (isAirPodsGroup ? 140 : 200)
+        let expandedW: CGFloat = max(baseW, 260)
+        let w: CGFloat = isExpanded ? expandedW : baseW
+        let currentExpandedH: CGFloat = isExpanded ? (fixedExpandedHeight ?? expandedHeight) : 0
         let r = cornerRadius
         let light = isLightMode
         let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
+        let contentColor: Color = light ? Color(white: 0.12) : Color.white
         
-        ZStack {
-            // MARK: Authentic Native Material Blur (No glassEffect)
-            // .ultraThinMaterial provides rich translucency and strong blur without any artificial thick glass borders
-            shape
-                .fill(.ultraThinMaterial)
-            
-            // Subtle tint for classic contrast
-            shape
-                .fill(
-                    light
-                        ? Color.white.opacity(0.15)
-                        : Color.black.opacity(0.25)
-                )
-            
-            // MARK: Flat Classic Bezel Outline (Thin 0.5 pt rim without thick glowing specular rims)
-            shape
-                .strokeBorder(
-                    light
-                        ? Color.black.opacity(0.08)
-                        : Color.white.opacity(0.12),
-                    lineWidth: 0.5
-                )
-            
-            // MARK: Content
-            if (isSurvey || isAirPodsGroup), let content = baseContent {
-                content()
-                    .padding(12)
-            } else if isSliderMode {
-                levelBezelBody
-            } else {
-                statusBezelBody
+        VStack(spacing: 0) {
+            ZStack {
+                if (isSurvey || isAirPodsGroup), let content = baseContent {
+                    content()
+                        .padding(12)
+                } else if isSliderMode {
+                    levelBezelBody
+                } else {
+                    statusBezelBody
+                }
+            }
+            .frame(width: w, height: baseH)
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                SpatialTapGesture()
+                    .onEnded { event in
+                        guard !isSurvey && !isAirPodsGroup else { return }
+                        let now = CACurrentMediaTime()
+                        guard now - lastTapTime > 0.25 else { return }
+                        lastTapTime = now
+
+                        if isSliderMode {
+                            // Ignore taps on the 16-segment track (around y = 160) or center mute glyph (around y = 84)
+                            if abs(event.location.y - 160) <= 18 && supportDragGesture { return }
+                            if onLeftTap != nil && !isPreview && abs(event.location.x - (w / 2)) <= 42 && abs(event.location.y - 84) <= 42 {
+                                return
+                            }
+                        } else if isExpandable && (onLeftTap ?? onSimpleTap) != nil && !isPreview {
+                            // When expandable and the center icon has its own action, tapping the icon should not expand
+                            if abs(event.location.x - (w / 2)) <= 46 && event.location.y >= 25 && event.location.y <= 120 {
+                                return
+                            }
+                        }
+
+                        if isExpandable {
+                            let anim: Animation = !isExpanded
+                                ? (enableBouncyExpansion ? .spring(response: 0.4, dampingFraction: 0.6) : .easeInOut(duration: 0.25))
+                                : .easeOut(duration: 0.2)
+                            withAnimation(anim) {
+                                isExpanded.toggle()
+                            }
+                        } else {
+                            (onLeftTap ?? onSimpleTap)?()
+                        }
+                    }
+            )
+
+            // MARK: Expanded Content Section
+            VStack(spacing: 0) {
+                expandedContent()
+                    .environment(\.colorScheme, light ? .light : .dark)
+                    .environment(\.isClassicOverlayStyle, true)
+                    .tint(contentColor)
+                    .accentColor(contentColor)
+                    .padding(.top, 2)
+                    .padding(.bottom, 12)
+            }
+            .frame(width: expandedW)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(
+                Group {
+                    if fixedExpandedHeight == nil {
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: ExpandedHeightPreferenceKey.self, value: proxy.size.height)
+                        }
+                    }
+                }
+            )
+            .modifier(BouncyHeightModifier(
+                height: currentExpandedH,
+                alignment: .top
+            ))
+            .animation(enableBouncyExpansion ? .spring(response: 0.4, dampingFraction: 0.6) : .easeInOut(duration: 0.25), value: expandedHeight)
+            .allowsHitTesting(isExpanded)
+            .onPreferenceChange(ExpandedHeightPreferenceKey.self) { height in
+                DispatchQueue.main.async {
+                    if fixedExpandedHeight == nil && height > 0 && abs(height - expandedHeight) > 2.0 {
+                        expandedHeight = height
+                        if isExpanded && !isPreview, let id = keepAliveId {
+                            VisorProWindowManager.shared.setOverlayExpandedHeight(
+                                overlayId: id,
+                                pillHeight: baseH + height,
+                                pillWidth: expandedW,
+                                isExpanded: true
+                            )
+                        }
+                    }
+                }
             }
         }
-        .frame(width: w, height: h)
+        .frame(width: w, alignment: .top)
+        .background(
+            ZStack {
+                // MARK: Authentic Native Material Blur (No glassEffect)
+                shape
+                    .fill(.ultraThinMaterial)
+
+                // Subtle tint for classic contrast
+                shape
+                    .fill(
+                        light
+                            ? Color.white.opacity(0.15)
+                            : Color.black.opacity(0.25)
+                    )
+
+                // MARK: Flat Classic Bezel Outline
+                shape
+                    .strokeBorder(
+                        light
+                            ? Color.black.opacity(0.08)
+                            : Color.white.opacity(0.12),
+                        lineWidth: 0.5
+                    )
+            }
+        )
+        .clipShape(shape)
         // MARK: Close Button (Positioned on the corner, protruding outward)
         .overlay(alignment: .topLeading) {
             if enableCloseButton && allowCloseButton && isHovering {
                 closeButtonOverlay(width: w)
             }
         }
-        // MARK: Expanded Compositing Drop Shadow
-        .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: r, style: .continuous)
-                    .fill(Color.black)
-                    .frame(width: w, height: h)
-                    .shadow(
-                        color: light ? Color.black.opacity(0.22) : Color.black.opacity(0.40),
-                        radius: light ? 18 : 20,
-                        x: 0,
-                        y: light ? 6 : 8
-                    )
-                
-                RoundedRectangle(cornerRadius: r, style: .continuous)
-                    .fill(Color.black)
-                    .frame(width: w, height: h)
-                    .blendMode(.destinationOut)
-            }
-            .frame(width: w + 90, height: h + 90)
-            .compositingGroup()
+        // MARK: Drop Shadow
+        .shadow(
+            color: light ? Color.black.opacity(0.20) : Color.black.opacity(0.38),
+            radius: light ? 16 : 18,
+            x: 0,
+            y: light ? 6 : 8
         )
         .onHover { hovering in
             withAnimation(.spring(response: 0.28, dampingFraction: 0.75)) {
                 isHovering = hovering
             }
             triggerKeepAlive(hoveringOverride: hovering)
+        }
+        .onChange(of: isExpandable) { _, newValue in
+            if !newValue && isExpanded {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    isExpanded = false
+                }
+            }
+        }
+        .onChange(of: isExpanded) { _, expanded in
+            let expandedH = expanded ? (fixedExpandedHeight ?? expandedHeight) : 0
+            let targetWidth = expanded ? expandedW : baseW
+            if !isPreview, let id = keepAliveId {
+                VisorProWindowManager.shared.setOverlayExpandedHeight(
+                    overlayId: id,
+                    pillHeight: baseH + expandedH,
+                    pillWidth: targetWidth,
+                    isExpanded: expanded
+                )
+            }
+            if expanded {
+                expandedKeepAliveTimer?.invalidate()
+                expandedKeepAliveTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
+                    DispatchQueue.main.async {
+                        triggerKeepAlive(expandedOverride: true)
+                    }
+                }
+                DispatchQueue.main.async {
+                    triggerKeepAlive(expandedOverride: true)
+                }
+            } else {
+                expandedKeepAliveTimer?.invalidate()
+                expandedKeepAliveTimer = nil
+                DispatchQueue.main.async {
+                    triggerKeepAlive(expandedOverride: false)
+                }
+            }
+        }
+        .onChange(of: fixedExpandedHeight) { _, newH in
+            if isExpanded, let newH = newH, !isPreview, let id = keepAliveId {
+                VisorProWindowManager.shared.setOverlayExpandedHeight(
+                    overlayId: id,
+                    pillHeight: baseH + newH,
+                    pillWidth: expandedW,
+                    isExpanded: true
+                )
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("PreviewWillExit"))) { _ in
+            if isPreview && isExpanded {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    isExpanded = false
+                }
+            }
+        }
+        .onChange(of: OverlayStateRelay.shared.closingPanels.contains(keepAliveId ?? "")) { _, isClosing in
+            if isClosing && isExpanded {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    isExpanded = false
+                }
+            }
+        }
+        .onDisappear {
+            expandedKeepAliveTimer?.invalidate()
+            expandedKeepAliveTimer = nil
+            if !isPreview, let id = keepAliveId {
+                VisorProWindowManager.shared.setOverlayExpandedHeight(
+                    overlayId: id,
+                    pillHeight: baseH,
+                    pillWidth: baseW,
+                    isExpanded: false,
+                    animated: false
+                )
+            }
         }
     }
     
@@ -317,7 +471,7 @@ struct UniversalClassicOverlayView: View {
                     .shadow(color: iconShadowColor, radius: light ? 0 : 1, x: 0, y: light ? 0 : 1)
                     .frame(width: 86, height: 76, alignment: .center)
                 
-                if let tapAction = tapAction, !isPreview {
+                if isExpandable, let tapAction = tapAction, !isPreview {
                     Button {
                         tapAction()
                     } label: {

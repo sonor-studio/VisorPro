@@ -8,6 +8,9 @@ import TelemetryClient
 class VisorProWindowManager: ObservableObject {
     static let shared = VisorProWindowManager()
     static let panelPadding: CGFloat = 36.0
+    static let systemSidePadding: CGFloat = 28.0
+    static let systemTopPadding: CGFloat = 10.0
+    static let systemBottomPadding: CGFloat = 28.0
 
     var windows: [String: NSWindow] = [:]
     private var targetOrigins: [String: NSPoint] = [:]
@@ -22,6 +25,8 @@ class VisorProWindowManager: ObservableObject {
     private var lastCaseOpenSoundEventId: UUID?
     private var heartbeatTimer: AnyCancellable?
     private var pendingCollapseWorkItems: [String: DispatchWorkItem] = [:]
+    private var expandedOverlayWidths: [String: CGFloat] = [:]
+    private var expandedOverlayHeights: [String: CGFloat] = [:]
 
     struct ActiveOverlay: Identifiable, Equatable {
         let id: String
@@ -121,6 +126,8 @@ class VisorProWindowManager: ObservableObject {
 
         self.windows.removeValue(forKey: id)
         self.targetOrigins.removeValue(forKey: id)
+        self.expandedOverlayWidths.removeValue(forKey: id)
+        self.expandedOverlayHeights.removeValue(forKey: id)
         self.shownPanels.remove(id)
         self.exitingPanels.remove(id)
 
@@ -637,7 +644,7 @@ class VisorProWindowManager: ObservableObject {
                 let pillWidth = effectiveOverlayWidth(for: overlay)
                 let pad = VisorProWindowManager.panelPadding
                 let isSystemPill = isSystemStyle && !isAirPodsIOSCard
-                let targetPanelWidth = isSystemPill ? (pillWidth + 10.0) : (pillWidth + (pad * 2))
+                let targetPanelWidth = isSystemPill ? (pillWidth + VisorProWindowManager.systemSidePadding * 2) : (pillWidth + (pad * 2))
                 let targetHeight: CGFloat = {
                     if isAirPodsIOSCard { return 282.0 }
                     if isSystemStyle {
@@ -670,7 +677,7 @@ class VisorProWindowManager: ObservableObject {
                 if let overlayPanel = panel as? VisorProOverlayPanel {
                     if isSystemStyle || overlay.position.hasPrefix("top") {
                         overlayPanel.anchorMode = .top
-                    } else if overlay.position.hasPrefix("bottom") {
+                    } else if isClassicStyle || overlay.position.hasPrefix("bottom") {
                         overlayPanel.anchorMode = .bottom
                     } else {
                         overlayPanel.anchorMode = .center
@@ -695,10 +702,19 @@ class VisorProWindowManager: ObservableObject {
 
                 let yCenter = yPos(for: overlay.position, in: screenSize, targetHeight: targetHeight) + screenOrigin.y
 
-                let currentWidth = targetPanelWidth
-                let currentHeight = panel.frame.height
+                let currentWidth = expandedOverlayWidths[windowId] ?? targetPanelWidth
+                let currentHeight = expandedOverlayHeights[windowId] ?? panel.frame.height
 
-                let originX = x - (currentWidth / 2)
+                let rawOriginX = x - (currentWidth / 2)
+                let originX: CGFloat
+                if expandedOverlayWidths[windowId] != nil {
+                    let sidePad = isSystemPill ? VisorProWindowManager.systemSidePadding : 0.0
+                    let minX = screen.visibleFrame.minX + 6.0 - sidePad
+                    let maxX = screen.visibleFrame.maxX - currentWidth - 6.0 + sidePad
+                    originX = round(max(minX, min(rawOriginX, maxX)))
+                } else {
+                    originX = rawOriginX
+                }
 
                 let originY: CGFloat
                 if isAirPodsIOSCard {
@@ -706,7 +722,7 @@ class VisorProWindowManager: ObservableObject {
                 } else if isSystemStyle {
                     let menuBarH = max(24.0, screen.frame.maxY - screen.visibleFrame.maxY)
                     let pillTop = screen.frame.maxY - menuBarH - 11.0
-                    originY = pillTop - currentHeight + 4.0
+                    originY = pillTop - currentHeight + VisorProWindowManager.systemTopPadding
                 } else if isClassicStyle {
                     // Apple OS X classic HUD is rigidly positioned: centered horizontally, bottom edge 140 pt from display bottom
                     originY = screen.frame.origin.y + 140.0 - pad
@@ -892,8 +908,8 @@ class VisorProWindowManager: ObservableObject {
 
         let isSystemPill = (style == "system") && !(overlay.type == .airpodsGroupBattery && MediaKeyManager.shared.airPodsSettings().caseOpenStyle == "iosCard")
         let pad = VisorProWindowManager.panelPadding
-        let panelW: CGFloat = isSystemPill ? (w + 10.0) : (w + (pad * 2))
-        let panelH: CGFloat = isSystemPill ? (h + 10.0) : (h + (pad * 2))
+        let panelW: CGFloat = isSystemPill ? (w + VisorProWindowManager.systemSidePadding * 2) : (w + (pad * 2))
+        let panelH: CGFloat = isSystemPill ? (h + VisorProWindowManager.systemTopPadding + VisorProWindowManager.systemBottomPadding) : (h + (pad * 2))
         let panel = VisorProOverlayPanel(
             contentRect: NSRect(x: 0, y: 0, width: panelW, height: panelH),
             styleMask: [.nonactivatingPanel, .borderless],
@@ -969,13 +985,14 @@ class VisorProWindowManager: ObservableObject {
     /// Dynamically resizes the overlay window panel when its SwiftUI content expands or collapses.
     /// Resizes the transparent window canvas instantly on expansion so SwiftUI handles 100% of the
     /// visual animation smoothly via BouncyHeightModifier without any window-frame animation conflicts or jitter.
-    func setOverlayExpandedHeight(overlayId: String, pillHeight: CGFloat, animated: Bool = true) {
+    func setOverlayExpandedHeight(overlayId: String, pillHeight: CGFloat, pillWidth: CGFloat? = nil, isExpanded: Bool? = nil, animated: Bool = true) {
         let pad = VisorProWindowManager.panelPadding
 
         let posKey = VisorProWindowManager.positionKey(for: overlayId)
         let overlayPos = MediaKeyManager.shared.getOverlayPosition(for: posKey)
-        let isTop = overlayPos.hasPrefix("top") || (MediaKeyManager.shared.effectiveOverlayStyle == "system")
-        let isBottom = overlayPos.hasPrefix("bottom")
+        let effectiveStyle = MediaKeyManager.shared.effectiveOverlayStyle
+        let isTop = overlayPos.hasPrefix("top") || (effectiveStyle == "system")
+        let isBottom = overlayPos.hasPrefix("bottom") || (effectiveStyle == "classic")
 
         for (key, panel) in windows {
             guard key.hasPrefix(overlayId) else { continue }
@@ -995,40 +1012,79 @@ class VisorProWindowManager: ObservableObject {
             }
 
             let currentHeight = panel.frame.height
+            let currentWidth = panel.frame.width
             let isSystemPill = (MediaKeyManager.shared.effectiveOverlayStyle == "system") && !overlayId.contains("airpodsGroupBattery")
-            let baseWindowHeight = isSystemPill ? (pillHeight + 10.0) : (pillHeight + (pad * 2))
-            let isExpanding = baseWindowHeight > currentHeight
+            let baseWindowHeight = isSystemPill ? (pillHeight + VisorProWindowManager.systemTopPadding + VisorProWindowManager.systemBottomPadding) : (pillHeight + (pad * 2))
+            let targetWindowWidth = pillWidth.map { isSystemPill ? ($0 + VisorProWindowManager.systemSidePadding * 2) : ($0 + (pad * 2)) } ?? currentWidth
+            let isExpanding = isExpanded ?? (baseWindowHeight > currentHeight || targetWindowWidth > currentWidth)
+            let shouldUpdateWidthNow = (pillWidth != nil) && (isExpanded == true || targetWindowWidth > currentWidth || (expandedOverlayWidths[key] != nil && targetWindowWidth >= (expandedOverlayWidths[key] ?? 0)))
+            let shouldClearWidthOnResize = (pillWidth != nil) && !shouldUpdateWidthNow && (isExpanded == false || targetWindowWidth < currentWidth)
+            if shouldUpdateWidthNow {
+                expandedOverlayWidths[key] = targetWindowWidth
+            }
             // Provide 60pt transparent headroom buffer during expansion so the bouncy spring
             // can freely overshoot without exceeding the window canvas and shifting the anchored edge.
-            let overshootBuffer: CGFloat = isSystemPill ? 0.0 : (isExpanding ? 60.0 : 0.0)
+            let overshootBuffer: CGFloat = isExpanding ? 60.0 : 0.0
             let targetWindowHeight = baseWindowHeight + overshootBuffer
 
-            if abs(currentHeight - targetWindowHeight) < 1.0 { continue }
+            if isExpanded == true || isExpanding {
+                expandedOverlayHeights[key] = targetWindowHeight
+            }
+            let shouldClearHeightOnResize = (isExpanded == false) || (!isExpanding && isExpanded == nil)
+
+            if abs(currentHeight - targetWindowHeight) < 1.0 && abs(currentWidth - targetWindowWidth) < 1.0 { continue }
 
             let applyResize = { [weak self, weak panel] in
                 guard let self = self, let panel = panel else { return }
 
+                if shouldClearWidthOnResize {
+                    self.expandedOverlayWidths.removeValue(forKey: key)
+                }
+                if shouldClearHeightOnResize {
+                    self.expandedOverlayHeights.removeValue(forKey: key)
+                }
+
+                var targetX = panel.frame.origin.x
+                if abs(currentWidth - targetWindowWidth) >= 1.0 {
+                    let centeredX = panel.frame.midX - (targetWindowWidth / 2.0)
+                    if let screen = panel.screen ?? self.cachedScreens.first {
+                        let sidePad = isSystemPill ? VisorProWindowManager.systemSidePadding : 0.0
+                        let minX = screen.visibleFrame.minX + 6.0 - sidePad
+                        let maxX = screen.visibleFrame.maxX - targetWindowWidth - 6.0 + sidePad
+                        targetX = round(max(minX, min(centeredX, maxX)))
+                    } else {
+                        targetX = round(centeredX)
+                    }
+                }
+
                 let targetOrigin: NSPoint
                 if let overlayPanel = panel as? VisorProOverlayPanel {
                     if isTop {
-                        let topY = overlayPanel.stableMaxY ?? panel.frame.maxY
-                        targetOrigin = NSPoint(x: panel.frame.origin.x, y: round(topY - targetWindowHeight))
+                        let topY: CGFloat
+                        if isSystemPill, let screen = panel.screen ?? self.cachedScreens.first {
+                            let menuBarH = max(24.0, screen.frame.maxY - screen.visibleFrame.maxY)
+                            let pillTop = screen.frame.maxY - menuBarH - 11.0
+                            topY = pillTop + VisorProWindowManager.systemTopPadding
+                        } else {
+                            topY = overlayPanel.stableMaxY ?? panel.frame.maxY
+                        }
+                        targetOrigin = NSPoint(x: targetX, y: round(topY - targetWindowHeight))
                         overlayPanel.stableMaxY = topY
                     } else if isBottom {
                         let bottomY = overlayPanel.stableMinY ?? panel.frame.origin.y
-                        targetOrigin = NSPoint(x: panel.frame.origin.x, y: round(bottomY))
+                        targetOrigin = NSPoint(x: targetX, y: round(bottomY))
                         overlayPanel.stableMinY = bottomY
                     } else {
                         let midY = overlayPanel.stableMidY ?? panel.frame.midY
-                        targetOrigin = NSPoint(x: panel.frame.origin.x, y: round(midY - (targetWindowHeight / 2)))
+                        targetOrigin = NSPoint(x: targetX, y: round(midY - (targetWindowHeight / 2)))
                         overlayPanel.stableMidY = midY
                     }
                 } else {
-                    targetOrigin = panel.frame.origin
+                    targetOrigin = NSPoint(x: targetX, y: panel.frame.origin.y)
                 }
 
                 self.targetOrigins[key] = targetOrigin
-                let newFrame = NSRect(origin: targetOrigin, size: CGSize(width: panel.frame.width, height: targetWindowHeight))
+                let newFrame = NSRect(origin: targetOrigin, size: CGSize(width: targetWindowWidth, height: targetWindowHeight))
                 CATransaction.begin()
                 CATransaction.setDisableActions(true)
                 panel.setFrame(newFrame, display: true)
@@ -1045,7 +1101,7 @@ class VisorProWindowManager: ObservableObject {
                     self?.pendingCollapseWorkItems.removeValue(forKey: key)
                 }
                 pendingCollapseWorkItems[key] = workItem
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: workItem)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.26, execute: workItem)
             }
         }
     }

@@ -47,6 +47,8 @@ struct ChangelogSettingsView: View {
                 Divider()
                     .padding(.bottom, 32)
 
+                ChangelogV2_1_0View()
+                Divider().padding(.bottom, 32)
                 ChangelogV2_0_4View()
                 Divider().padding(.bottom, 32)
                 ChangelogV2_0_3View()

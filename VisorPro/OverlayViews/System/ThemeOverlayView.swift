@@ -41,32 +41,32 @@ struct ThemeOverlayView: View {
             isMuted: false,
             customWidth: (MediaKeyManager.shared.effectiveOverlayStyle == "system") ? 188 : 260,
             supportDragGesture: false,
-            onSimpleTap: {
+            onSimpleTap: themeAllowInteractivity ? {
                 if isPreview {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                         localPreviewIsDark.toggle()
                     }
-                } else if themeAllowInteractivity && PermissionHelper.isAutomationAuthorized(for: "com.apple.systemevents") {
+                } else if PermissionHelper.isAutomationAuthorized(for: "com.apple.systemevents") {
                     toggleSystemTheme()
                 }
-            },
+            } : nil,
             isExpandable: false,
             keepAliveId: "theme",
             minimalText: titleText,
             minimalIcon: iconName,
             systemTitle: "Theme",
             systemSubtitle: actualIsDark ? "Dark Mode" : "Light Mode",
-            systemRightButtonIcon: actualIsDark ? "sun.max.fill" : "moon.fill",
+            systemRightButtonIcon: themeAllowInteractivity ? (actualIsDark ? "sun.max.fill" : "moon.fill") : nil,
             systemRightButtonColor: Color(white: 0.5, opacity: 0.25),
-            systemOnRightButtonTap: {
+            systemOnRightButtonTap: themeAllowInteractivity ? {
                 if isPreview {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                         localPreviewIsDark.toggle()
                     }
-                } else if themeAllowInteractivity && PermissionHelper.isAutomationAuthorized(for: "com.apple.systemevents") {
+                } else if PermissionHelper.isAutomationAuthorized(for: "com.apple.systemevents") {
                     toggleSystemTheme()
                 }
-            },
+            } : nil,
             baseContent: {
                 HStack(alignment: .center, spacing: 14) {
                     Image(systemName: iconName)

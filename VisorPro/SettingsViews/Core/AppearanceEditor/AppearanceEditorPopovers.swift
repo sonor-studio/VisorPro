@@ -90,6 +90,8 @@ struct AppearanceBehaviorPopover: View {
     @AppStorage("notificationDuration") private var notificationDuration = 3.0
     @AppStorage("centerSystemOverlayOnFullScreen") private var centerSystemOverlayOnFullScreen = true
     @AppStorage("systemMenuBarIconTransform") private var systemMenuBarIconTransform = true
+    @AppStorage("enableSystemExpansion") private var enableSystemExpansion = true
+    @AppStorage("enableClassicExpansion") private var enableClassicExpansion = true
     @AppStorage("enableBouncyExpansion") private var enableBouncyExpansion = true
     @AppStorage("PremiumLicenseKey") private var savedLicenseKey = ""
 
@@ -161,6 +163,26 @@ struct AppearanceBehaviorPopover: View {
                 }
             }
 
+            if mediaKeyManager.effectiveOverlayStyle == "system" || mediaKeyManager.effectiveOverlayStyle == "classic" {
+                Divider()
+
+                let isSystem = (mediaKeyManager.effectiveOverlayStyle == "system")
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Allow expansion")
+                            .font(.system(size: 13, weight: .medium))
+                        Text("Allow \(isSystem ? "system" : "classic") overlays to expand on click.")
+                            .font(.system(size: 10))
+                            .foregroundColor(.secondary)
+                    }
+                    Spacer(minLength: 20)
+                    Toggle("", isOn: isSystem ? $enableSystemExpansion : $enableClassicExpansion)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                }
+            }
+
             if mediaKeyManager.effectiveOverlayStyle != "system" && mediaKeyManager.effectiveOverlayStyle != "classic" {
                 Divider()
 
@@ -193,8 +215,13 @@ struct AppearanceBehaviorPopover: View {
                             .frame(width: 24, alignment: .trailing)
                     }
                 }
+            }
 
-                Divider()
+            if mediaKeyManager.isExpansionEnabledForCurrentStyle {
+                let isIndented = (mediaKeyManager.effectiveOverlayStyle == "system" || mediaKeyManager.effectiveOverlayStyle == "classic")
+                if !isIndented {
+                    Divider()
+                }
 
                 // Bouncy expansion
                 HStack {
@@ -211,6 +238,7 @@ struct AppearanceBehaviorPopover: View {
                         .toggleStyle(.switch)
                         .controlSize(.small)
                 }
+                .padding(.leading, isIndented ? 16 : 0)
             }
         }
         .frame(width: 320)

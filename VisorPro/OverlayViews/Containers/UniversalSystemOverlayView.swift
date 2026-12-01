@@ -5,10 +5,11 @@ import SwiftUI
 /// For Volume, Display Brightness, and Keyboard Brightness, provides the 16-segmented tick marks HUD.
 /// For Status modules (Focus / Do Not Disturb, Caps Lock, Mic, Battery, Wi-Fi, Bluetooth), provides the 2-line status pill.
 /// Supports hover persistence (prevents auto-dismissal while hovered), close button dismissal, and trackpad swipe dismissal.
-struct UniversalSystemOverlayView: View {
+struct UniversalSystemOverlayView<ExpandedContent: View>: View {
     @Environment(\.colorScheme) var colorScheme
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
 
+    @Binding var isExpanded: Bool
     var isPreview: Bool = false
     var icon: String? = nil
     var title: String? = nil
@@ -23,16 +24,21 @@ struct UniversalSystemOverlayView: View {
     var customHeight: CGFloat = 48
     var allowCloseButton: Bool = true
     var keepAliveId: String? = nil
+    var isExpandable: Bool = true
+    var expandUpwards: Bool = false
+    var fixedExpandedHeight: CGFloat? = nil
 
     // Right action button (e.g. undo / return, play/pause, disconnect, theme toggle, caps lock toggle)
     var rightButtonIcon: String? = nil
     var rightButtonColor: Color = .blue
     var onRightButtonTap: (() -> Void)? = nil
 
-    // Right status ring (e.g. battery percentage, disk space)
+    // Right status ring (e.g. battery percentage, disk space, media remaining)
     var rightRingValue: Int? = nil
     var rightRingProgress: Double? = nil
     var rightRingColor: Color? = nil
+    var rightRingText: String? = nil
+    var onRightRingTap: (() -> Void)? = nil
 
     // Trailing app icon (e.g. Mic / Camera client bundle icon)
     var rightAppBundleId: String? = nil
@@ -40,22 +46,28 @@ struct UniversalSystemOverlayView: View {
     // Custom accessory trio (Left, Case, Right) for AirPods & multi-battery accessories
     var rightAirPodsTrio: (left: Int?, leftCharging: Bool, caseBat: Int?, caseCharging: Bool, right: Int?, rightCharging: Bool)? = nil
 
-    // Interactive dragging / tapping for sliders
+    // Interactive dragging / tapping for sliders & pills
+    var supportDragGesture: Bool = false
     var onDrag: ((CGFloat) -> Void)? = nil
     var onLeftTap: (() -> Void)? = nil
+    var onSimpleTap: (() -> Void)? = nil
+    @ViewBuilder var expandedContent: () -> ExpandedContent
 
     @State private var isHovering: Bool = false
     @State private var hasLanded: Bool = false
     @State private var isCloseButtonHovered: Bool = false
     @State private var isRightButtonHovered: Bool = false
     @State private var systemSliderAnimatedProgress: CGFloat = 0.0
+    @State private var expandedHeight: CGFloat = 0
+    @State private var expandedKeepAliveTimer: Timer? = nil
+    @State private var lastTapTime: CFTimeInterval = 0
 
     @AppStorage("enableCloseButton") private var enableCloseButton: Bool = true
     @AppStorage("closeButtonOnRight") private var closeButtonOnRight: Bool = false
     @AppStorage("enableBouncyExpansion") private var enableBouncyExpansion: Bool = true
 
     private var hasTrailingItem: Bool {
-        (rightButtonIcon != nil && onRightButtonTap != nil) || (rightRingValue != nil) || (rightAppBundleId != nil)
+        (rightButtonIcon != nil && onRightButtonTap != nil) || (rightRingValue != nil) || (rightRingProgress != nil) || (rightAppBundleId != nil)
     }
 
     // Determine whether this overlay displays the 16-segmented slider (Volume, Brightness, Keyboard)
@@ -159,45 +171,80 @@ struct UniversalSystemOverlayView: View {
         systemSliderAnimatedProgress
     }
 
-    private func triggerKeepAlive(hoveringOverride: Bool? = nil) {
+    private var collapsedWidth: CGFloat {
+        isSliderMode ? 308 : customWidth
+    }
+
+    private var collapsedHeight: CGFloat {
+        isSliderMode ? 64 : customHeight
+    }
+
+    private var expandedWidth: CGFloat {
+        isSliderMode ? 308 : max(collapsedWidth, 260)
+    }
+
+    private var currentWidth: CGFloat {
+        isExpanded ? expandedWidth : collapsedWidth
+    }
+
+    private var currentCornerRadius: CGFloat {
+        isExpanded ? 24.0 : (collapsedHeight / 2.0)
+    }
+
+    private var currentShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: currentCornerRadius, style: .continuous)
+    }
+
+    private func triggerKeepAlive(hoveringOverride: Bool? = nil, expandedOverride: Bool? = nil) {
         guard let id = keepAliveId, !isPreview else { return }
-        let shouldKeepAlive = hoveringOverride ?? isHovering
+        let shouldHover = hoveringOverride ?? isHovering
+        let currentExpanded = expandedOverride ?? isExpanded
         DispatchQueue.main.async {
             var transaction = Transaction(animation: nil)
             transaction.disablesAnimations = true
             withTransaction(transaction) {
-                mediaKeyManager.keepAlive(for: id, isHovering: shouldKeepAlive)
-                mediaKeyManager.setActualHover(for: id, isHovering: shouldKeepAlive)
+                mediaKeyManager.keepAlive(for: id, isHovering: shouldHover || currentExpanded)
+                mediaKeyManager.setActualHover(for: id, isHovering: shouldHover)
             }
         }
     }
 
     var body: some View {
-        if #available(macOS 26.0, *) {
-            GlassEffectContainer {
-                overlayContent
-                    .background(
-                        Capsule()
-                            .fill(
-                                isSliderMode
-                                    ? Color.black.opacity(sliderBackingOpacity)
-                                    : (effectiveIsDark ? Color.black.opacity(0.05) : Color.white.opacity(0.04))
-                            )
-                    )
-                    .background(
-                        Group {
-                            if isSliderMode {
-                                Capsule()
-                                    .fill(.ultraThinMaterial)
-                                    .opacity(0.06)
+        let baseView = Group {
+            if #available(macOS 26.0, *) {
+                GlassEffectContainer {
+                    systemCardContent
+                        .background(
+                            currentShape
+                                .fill(
+                                    (isSliderMode && !isExpanded)
+                                        ? Color.black.opacity(sliderBackingOpacity)
+                                        : (effectiveIsDark ? Color.black.opacity(0.05) : Color.white.opacity(0.04))
+                                )
+                        )
+                        .background(
+                            Group {
+                                if isSliderMode && !isExpanded {
+                                    currentShape
+                                        .fill(.ultraThinMaterial)
+                                        .opacity(0.06)
+                                }
                             }
-                        }
-                    )
-                    .glassEffect(isSliderMode ? .clear : .regular, in: Capsule())
+                        )
+                        .glassEffect((isSliderMode && !isExpanded) ? .clear : .regular, in: currentShape)
+                        .overlay(capsuleRimOverlay)
+                        .activeMaterialAppearanceIfAvailable()
+                        .environment(\.controlActiveState, .key)
+                }
+            } else {
+                systemCardContent
+                    .modifier(SystemGlassBackgroundModifier(isPreview: isPreview, cornerRadius: currentCornerRadius))
                     .overlay(capsuleRimOverlay)
-                    .activeMaterialAppearanceIfAvailable()
-                    .environment(\.controlActiveState, .key)
             }
+        }
+
+        baseView
+            .frame(maxHeight: isPreview ? nil : .infinity, alignment: isPreview ? .center : (expandUpwards ? .bottom : .top))
             .activeMaterialAppearanceIfAvailable()
             .environment(\.controlActiveState, .key)
             .overlay(alignment: .topLeading) { closeButtonOverlay }
@@ -207,21 +254,145 @@ struct UniversalSystemOverlayView: View {
                 triggerKeepAlive(hoveringOverride: hovering)
             }
             .onAppear { handleOnAppear() }
+            .onDisappear { handleOnDisappear() }
             .onChange(of: isMuted) { _, newMuted in handleMutedChange(newMuted) }
             .onChange(of: progress) { _, newProgress in handleProgressChange(newProgress) }
-        } else {
-            overlayContent
-                .modifier(SystemGlassBackgroundModifier(isPreview: isPreview))
-                .overlay(capsuleRimOverlay)
-                .overlay(alignment: .topLeading) { closeButtonOverlay }
-                .onHoverExact { hovering in
-                    let anim = enableBouncyExpansion ? Animation.spring(response: 0.38, dampingFraction: 0.65) : Animation.easeInOut(duration: 0.22)
-                    withAnimation(anim) { isHovering = hovering }
-                    triggerKeepAlive(hoveringOverride: hovering)
+            .onChange(of: isExpandable) { _, newValue in
+                if !newValue && isExpanded {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        isExpanded = false
+                    }
                 }
-                .onAppear { handleOnAppear() }
-                .onChange(of: isMuted) { _, newMuted in handleMutedChange(newMuted) }
-                .onChange(of: progress) { _, newProgress in handleProgressChange(newProgress) }
+            }
+            .onChange(of: isExpanded) { _, expanded in
+                handleExpandedChange(expanded)
+            }
+            .onChange(of: fixedExpandedHeight) { _, newH in
+                if isExpanded, let newH = newH, !isPreview, let id = keepAliveId {
+                    VisorProWindowManager.shared.setOverlayExpandedHeight(
+                        overlayId: id,
+                        pillHeight: collapsedHeight + newH,
+                        pillWidth: expandedWidth,
+                        isExpanded: true
+                    )
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("PreviewWillExit"))) { _ in
+                if isPreview && isExpanded {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        isExpanded = false
+                    }
+                }
+            }
+            .onChange(of: OverlayStateRelay.shared.closingPanels.contains(keepAliveId ?? "")) { _, isClosing in
+                if isClosing && isExpanded {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        isExpanded = false
+                    }
+                }
+            }
+    }
+
+    // MARK: - Expandable Card Container
+
+    @ViewBuilder
+    private var systemCardContent: some View {
+        VStack(spacing: 0) {
+            if !expandUpwards {
+                headerView
+                expandedDrawerView
+            } else {
+                expandedDrawerView
+                headerView
+            }
+        }
+        .frame(width: currentWidth, alignment: isPreview ? .center : (expandUpwards ? .bottom : .top))
+        .clipShape(currentShape)
+        .contentShape(currentShape)
+    }
+
+    @ViewBuilder
+    private var headerView: some View {
+        overlayContent
+            .frame(width: currentWidth, height: collapsedHeight)
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                SpatialTapGesture()
+                    .onEnded { event in
+                        let now = CACurrentMediaTime()
+                        guard now - lastTapTime > 0.25 else { return }
+                        lastTapTime = now
+
+                        let hasRightAction = (rightButtonIcon != nil && onRightButtonTap != nil)
+                        let hasRightRingAction = ((rightRingValue != nil || rightRingProgress != nil) && onRightRingTap != nil)
+                        if isSliderMode {
+                            // Ignore taps on the left mute/icon button and on the center slider track when interactive
+                            if event.location.x <= 54 { return }
+                            if isHovering && event.location.x >= 54 && event.location.x <= 278 && abs(event.location.y - 32) <= 14 {
+                                return
+                            }
+                        } else {
+                            if (hasRightAction || hasRightRingAction) && event.location.x >= currentWidth - 56 {
+                                return
+                            }
+                        }
+
+                        if isExpandable {
+                            let anim: Animation = !isExpanded
+                                ? (enableBouncyExpansion ? .spring(response: 0.4, dampingFraction: 0.6) : .easeInOut(duration: 0.25))
+                                : .easeOut(duration: 0.2)
+                            withAnimation(anim) {
+                                isExpanded.toggle()
+                            }
+                        } else if !isSliderMode && !hasRightAction {
+                            onSimpleTap?()
+                        }
+                    }
+            )
+    }
+
+    @ViewBuilder
+    private var expandedDrawerView: some View {
+        VStack(spacing: 0) {
+            expandedContent()
+                .environment(\.colorScheme, effectiveIsDark ? .dark : .light)
+                .environment(\.isSystemOverlayStyle, true)
+                .tint(primaryColor)
+                .accentColor(primaryColor)
+                .padding(.top, 2)
+                .padding(.bottom, 12)
+        }
+        .frame(width: expandedWidth)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(
+            Group {
+                if fixedExpandedHeight == nil {
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: ExpandedHeightPreferenceKey.self, value: proxy.size.height)
+                    }
+                }
+            }
+        )
+        .modifier(BouncyHeightModifier(
+            height: isExpanded ? (fixedExpandedHeight ?? expandedHeight) : 0,
+            alignment: expandUpwards ? .bottom : .top
+        ))
+        .animation(enableBouncyExpansion ? .spring(response: 0.4, dampingFraction: 0.6) : .easeInOut(duration: 0.25), value: expandedHeight)
+        .allowsHitTesting(isExpanded)
+        .onPreferenceChange(ExpandedHeightPreferenceKey.self) { height in
+            DispatchQueue.main.async {
+                if fixedExpandedHeight == nil && height > 0 && abs(height - expandedHeight) > 2.0 {
+                    expandedHeight = height
+                    if isExpanded && !isPreview, let id = keepAliveId {
+                        VisorProWindowManager.shared.setOverlayExpandedHeight(
+                            overlayId: id,
+                            pillHeight: collapsedHeight + height,
+                            pillWidth: expandedWidth,
+                            isExpanded: true
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -250,7 +421,7 @@ struct UniversalSystemOverlayView: View {
                     .padding(.leading, 19)
 
                     ZStack(alignment: .leading) {
-                        if isHovering {
+                        if isHovering && supportDragGesture {
                             // Native macOS SwiftUI Slider (same as used in microphone & corner settings)
                             Slider(
                                 value: Binding(
@@ -273,17 +444,18 @@ struct UniversalSystemOverlayView: View {
                             SystemSegmentedSliderBar(
                                 progress: effectiveSliderProgress,
                                 activeColor: activeSliderColor,
-                                inactiveColor: inactiveTrackColor
+                                inactiveColor: inactiveTrackColor,
+                                trackWidth: trackWidth
                             )
                         }
                     }
                     .frame(width: trackWidth, height: trackHeight)
                     .padding(.trailing, 22)
                 }
-                .frame(width: 308, height: 64)
+                .frame(width: currentWidth, height: collapsedHeight)
             } else {
                 // MARK: Status Pill Mode (Focus, Caps Lock, Mic, Battery, Wi-Fi, Bluetooth, Accessories, Media, Theme)
-                let hasTrailing = ((rightButtonIcon != nil && onRightButtonTap != nil) || rightRingValue != nil || rightAppBundleId != nil || rightAirPodsTrio != nil)
+                let hasTrailing = ((rightButtonIcon != nil && onRightButtonTap != nil) || rightRingValue != nil || rightRingProgress != nil || rightAppBundleId != nil || rightAirPodsTrio != nil)
                 let isSingleTitleOnly = (subtitle == nil || subtitle!.isEmpty) && !hasTrailing && rightAirPodsTrio == nil
 
                 if isSingleTitleOnly {
@@ -307,15 +479,15 @@ struct UniversalSystemOverlayView: View {
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                     .frame(
-                        width: customWidth,
-                        height: customHeight
+                        width: currentWidth,
+                        height: collapsedHeight
                     )
                 } else {
                     ZStack {
-                        let hasRightAccessory = ((rightButtonIcon != nil && onRightButtonTap != nil) || rightRingValue != nil || rightAppBundleId != nil)
+                        let hasRightAccessory = ((rightButtonIcon != nil && onRightButtonTap != nil) || rightRingValue != nil || rightRingProgress != nil || rightAppBundleId != nil)
                         let hasIcon = (icon != nil && !icon!.isEmpty)
                         let contentLeading: CGFloat = hasIcon ? 56.0 : 20.0
-                        let contentTrailing: CGFloat = rightRingValue != nil ? 60.0 : (hasRightAccessory ? 56.0 : 20.0)
+                        let contentTrailing: CGFloat = (rightRingValue != nil || rightRingProgress != nil) ? 60.0 : (hasRightAccessory ? 56.0 : 20.0)
 
                         // Centered Title & Subtitle OR AirPods Battery Trio
                         VStack(alignment: .center, spacing: 1.5) {
@@ -403,11 +575,12 @@ struct UniversalSystemOverlayView: View {
                                     if h { NSCursor.pointingHand.push() } else { NSCursor.pop() }
                                 }
                                 .padding(.trailing, 14)
-                            } else if let ringVal = rightRingValue {
-                                let prog = rightRingProgress ?? (Double(ringVal) / 100.0)
+                            } else if rightRingValue != nil || rightRingProgress != nil {
+                                let prog = rightRingProgress ?? (Double(rightRingValue ?? 0) / 100.0)
                                 let ringCol = rightRingColor ?? Color.batteryLevelColor(forProgress: prog)
+                                let ringLabel = rightRingText ?? rightRingValue.map { "\($0)" } ?? ""
 
-                                ZStack {
+                                let ringView = ZStack {
                                     // Background track ring matching the volume & brightness inactive bar
                                     Circle()
                                         .stroke(inactiveTrackColor, lineWidth: 4.2)
@@ -418,15 +591,27 @@ struct UniversalSystemOverlayView: View {
                                         .stroke(ringCol, style: StrokeStyle(lineWidth: 4.2, lineCap: .round))
                                         .rotationEffect(.degrees(-90))
 
-                                    // Centered number (percentage symbol omitted for clean spacing)
-                                    Text("\(ringVal)")
-                                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    // Centered label
+                                    Text(ringLabel)
+                                        .font(.system(size: rightRingText != nil ? 9.5 : 11, weight: .bold, design: .rounded))
                                         .foregroundColor(primaryColor)
                                         .lineLimit(1)
-                                        .minimumScaleFactor(0.8)
+                                        .minimumScaleFactor(0.7)
                                 }
                                 .frame(width: 34, height: 34)
-                                .padding(.trailing, 14)
+                                .contentShape(Circle())
+
+                                if let ringTap = onRightRingTap {
+                                    Button(action: ringTap) {
+                                        ringView
+                                    }
+                                    .buttonStyle(.plain)
+                                    .conditionalPointingHandCursor(isEnabled: !isPreview)
+                                    .padding(.trailing, 14)
+                                } else {
+                                    ringView
+                                        .padding(.trailing, 14)
+                                }
                             } else if let bundleId = rightAppBundleId, !bundleId.isEmpty {
                                 CachedAppIconView(
                                     path: bundleId,
@@ -440,8 +625,8 @@ struct UniversalSystemOverlayView: View {
                         }
                     }
                     .frame(
-                        width: customWidth,
-                        height: customHeight
+                        width: currentWidth,
+                        height: collapsedHeight
                     )
                 }
             }
@@ -451,7 +636,7 @@ struct UniversalSystemOverlayView: View {
     // MARK: - Capsule rim specular highlight overlay
     @ViewBuilder
     private var capsuleRimOverlay: some View {
-        Capsule()
+        currentShape
             .strokeBorder(
                 LinearGradient(
                     colors: (isSliderMode || effectiveIsDark) ? [
@@ -472,8 +657,8 @@ struct UniversalSystemOverlayView: View {
     // MARK: - Close button overlay (appears on hover when enabled in settings)
     @ViewBuilder
     private var closeButtonOverlay: some View {
-        let width = isSliderMode ? 308 : customWidth
-        let baseHeight: CGFloat = isSliderMode ? 64 : customHeight
+        let width = currentWidth
+        let baseHeight: CGFloat = collapsedHeight
         let dynamicOffset: CGFloat = -2
         // On larger overlays (height >= 56 pt, like volume / brightness / keyboard 64 pt),
         // inset slightly further into the curve so the button sits nicely balanced 50% on/off the rim.
@@ -527,6 +712,51 @@ struct UniversalSystemOverlayView: View {
             }
         } else {
             systemSliderAnimatedProgress = clampedProgress
+        }
+    }
+
+    private func handleOnDisappear() {
+        expandedKeepAliveTimer?.invalidate()
+        expandedKeepAliveTimer = nil
+        if !isPreview, let id = keepAliveId {
+            VisorProWindowManager.shared.setOverlayExpandedHeight(
+                overlayId: id,
+                pillHeight: collapsedHeight,
+                pillWidth: collapsedWidth,
+                isExpanded: false,
+                animated: false
+            )
+        }
+    }
+
+    private func handleExpandedChange(_ expanded: Bool) {
+        let expandedH = expanded ? (fixedExpandedHeight ?? expandedHeight) : 0
+        let totalPillHeight = collapsedHeight + expandedH
+        let targetWidth = expanded ? expandedWidth : collapsedWidth
+        if !isPreview, let id = keepAliveId {
+            VisorProWindowManager.shared.setOverlayExpandedHeight(
+                overlayId: id,
+                pillHeight: totalPillHeight,
+                pillWidth: targetWidth,
+                isExpanded: expanded
+            )
+        }
+        if expanded {
+            expandedKeepAliveTimer?.invalidate()
+            expandedKeepAliveTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
+                DispatchQueue.main.async {
+                    triggerKeepAlive(expandedOverride: true)
+                }
+            }
+            DispatchQueue.main.async {
+                triggerKeepAlive(expandedOverride: true)
+            }
+        } else {
+            expandedKeepAliveTimer?.invalidate()
+            expandedKeepAliveTimer = nil
+            DispatchQueue.main.async {
+                triggerKeepAlive(expandedOverride: false)
+            }
         }
     }
 

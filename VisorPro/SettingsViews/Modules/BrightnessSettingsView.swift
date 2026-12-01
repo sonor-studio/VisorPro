@@ -145,10 +145,12 @@ struct BrightnessSettingsView: View {
                                 }
                             }
                             
-                            Divider().padding(.leading, 40)
-                            
-                            CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .yellow, title: "Allow Expansion", subtitle: "Allow overlay to expand and show Quick Actions (Dark Mode, Night Shift, True Tone)") {
-                                Toggle("", isOn: $brightnessAllowExpansion).labelsHidden()
+                            if mediaKeyManager.isExpansionEnabledForCurrentStyle {
+                                Divider().padding(.leading, 40)
+                                
+                                CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .yellow, title: "Allow Expansion", subtitle: "Allow overlay to expand and show Quick Actions (Dark Mode, Night Shift, True Tone)") {
+                                    Toggle("", isOn: $brightnessAllowExpansion).labelsHidden()
+                                }
                             }
                         
                             Divider().padding(.leading, 40)

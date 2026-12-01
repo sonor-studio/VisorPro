@@ -130,23 +130,25 @@ struct SystemSettingsView: View {
                                             .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
                                     )
                                     
-                                    Text("Behavior")
-                                        .font(.headline)
-                                        .foregroundColor(.secondary)
-                                        .padding(.leading, 4)
-                                    
-                                    VStack(spacing: 0) {
-                                        CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .red, title: "Allow Expansion", subtitle: "Allow overlay to expand and show temperature history chart") {
-                                            Toggle("", isOn: $cpuAllowExpansion).labelsHidden()
+                                    if mediaKeyManager.isExpansionEnabledForCurrentStyle {
+                                        Text("Behavior")
+                                            .font(.headline)
+                                            .foregroundColor(.secondary)
+                                            .padding(.leading, 4)
+                                        
+                                        VStack(spacing: 0) {
+                                            CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .red, title: "Allow Expansion", subtitle: "Allow overlay to expand and show temperature history chart") {
+                                                Toggle("", isOn: $cpuAllowExpansion).labelsHidden()
+                                            }
                                         }
+                                        .toggleStyle(.switch)
+                                        .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                                        .cornerRadius(10)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10)
+                                                .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
+                                        )
                                     }
-                                    .toggleStyle(.switch)
-                                    .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
-                                    .cornerRadius(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 10)
-                                            .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
-                                    )
                                     
                                     if overlayPositionMode == "custom" && mediaKeyManager.supportsOverlayPosition {
                                         Text("CPU Overlay Position")
@@ -206,23 +208,25 @@ struct SystemSettingsView: View {
                                             .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
                                     )
                                     
-                                    Text("Behavior")
-                                        .font(.headline)
-                                        .foregroundColor(.secondary)
-                                        .padding(.leading, 4)
-                                    
-                                    VStack(spacing: 0) {
-                                        CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .red, title: "Allow Expansion", subtitle: "Allow overlay to expand and show top memory processes") {
-                                            Toggle("", isOn: $ramAllowExpansion).labelsHidden()
+                                    if mediaKeyManager.isExpansionEnabledForCurrentStyle {
+                                        Text("Behavior")
+                                            .font(.headline)
+                                            .foregroundColor(.secondary)
+                                            .padding(.leading, 4)
+                                        
+                                        VStack(spacing: 0) {
+                                            CustomSettingsRow(icon: "arrow.up.left.and.arrow.down.right", iconColor: .red, title: "Allow Expansion", subtitle: "Allow overlay to expand and show top memory processes") {
+                                                Toggle("", isOn: $ramAllowExpansion).labelsHidden()
+                                            }
                                         }
+                                        .toggleStyle(.switch)
+                                        .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                                        .cornerRadius(10)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10)
+                                                .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
+                                        )
                                     }
-                                    .toggleStyle(.switch)
-                                    .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
-                                    .cornerRadius(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 10)
-                                            .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 1)
-                                    )
                                     
                                     if overlayPositionMode == "custom" && mediaKeyManager.supportsOverlayPosition {
                                         Text("Overlay Position")

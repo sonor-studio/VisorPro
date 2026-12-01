@@ -130,14 +130,21 @@ struct AirPodsModeOverlayView: View {
                                 if isSelected {
                                     Image(systemName: "checkmark")
                                         .font(.system(size: 12, weight: .bold))
-                                        .foregroundColor(overlayState.isChangingAirPodsMode ? .secondary : OverlayColorManager.shared.getOverlayColor(for: "colorOnBluetoothConnect", defaultColor: .blue))
+                                        .foregroundColor(overlayState.isChangingAirPodsMode ? .secondary : (mediaKeyManager.effectiveOverlayStyle == "system" ? .primary : OverlayColorManager.shared.getOverlayColor(for: "colorOnBluetoothConnect", defaultColor: .blue)))
                                 }
                             }
                             .padding(.vertical, 8)
                             .padding(.horizontal, 12)
                             .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(isHoveringRow == mode ? Color.primary.opacity(0.08) : Color.clear)
+                                Group {
+                                    if mediaKeyManager.effectiveOverlayStyle == "system" {
+                                        Capsule()
+                                            .fill(isHoveringRow == mode ? Color.primary.opacity(0.10) : Color.clear)
+                                    } else {
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(isHoveringRow == mode ? Color.primary.opacity(0.08) : Color.clear)
+                                    }
+                                }
                             )
                             .contentShape(Rectangle())
                         }

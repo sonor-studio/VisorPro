@@ -34,32 +34,28 @@ struct CapsLockOverlayView: View {
             isMuted: false,
             customWidth: 200,
             supportDragGesture: false,
-            onSimpleTap: {
-                if capsLockAllowInteractivity {
-                    if isPreview {
-                        withAnimation { localPreviewIsOn.toggle() }
-                    } else {
-                        mediaKeyManager.toggleCapsLock()
-                    }
+            onSimpleTap: capsLockAllowInteractivity ? {
+                if isPreview {
+                    withAnimation { localPreviewIsOn.toggle() }
+                } else {
+                    mediaKeyManager.toggleCapsLock()
                 }
-            },
+            } : nil,
             isExpandable: false,
             keepAliveId: "capsLock",
             minimalText: actualIsOn ? "Caps ON" : "Caps OFF",
             minimalIcon: actualIsOn ? "capslock.fill" : "capslock",
             systemTitle: "Caps Lock",
             systemSubtitle: actualIsOn ? "On" : "Off",
-            systemRightButtonIcon: "power",
+            systemRightButtonIcon: capsLockAllowInteractivity ? "power" : nil,
             systemRightButtonColor: actualIsOn ? .green : .gray,
-            systemOnRightButtonTap: {
-                if capsLockAllowInteractivity {
-                    if isPreview {
-                        withAnimation { localPreviewIsOn.toggle() }
-                    } else {
-                        mediaKeyManager.toggleCapsLock()
-                    }
+            systemOnRightButtonTap: capsLockAllowInteractivity ? {
+                if isPreview {
+                    withAnimation { localPreviewIsOn.toggle() }
+                } else {
+                    mediaKeyManager.toggleCapsLock()
                 }
-            },
+            } : nil,
             baseContent: {
                 HStack(alignment: .center, spacing: 14) {
                     Image(systemName: actualIsOn ? "capslock.fill" : "capslock")

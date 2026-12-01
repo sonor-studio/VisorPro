@@ -7,6 +7,8 @@ struct DeviceRowView: View {
     var icon: String? = nil
     let onSelect: () -> Void
     @State private var isHovering: Bool = false
+    @Environment(\.isSystemOverlayStyle) private var isSystemStyle
+    @Environment(\.isClassicOverlayStyle) private var isClassicStyle
     
     var body: some View {
         Button(action: onSelect) {
@@ -25,14 +27,21 @@ struct DeviceRowView: View {
                 if isCurrent {
                     Image(systemName: "checkmark")
                         .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(tintColor)
+                        .foregroundColor((isSystemStyle || isClassicStyle) ? .primary : tintColor)
                 }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isHovering ? Color.primary.opacity(0.08) : Color.clear)
+                Group {
+                    if isSystemStyle {
+                        Capsule()
+                            .fill(isHovering ? Color.primary.opacity(0.10) : Color.clear)
+                    } else {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(isHovering ? Color.primary.opacity(0.08) : Color.clear)
+                    }
+                }
             )
             .contentShape(Rectangle())
         }
