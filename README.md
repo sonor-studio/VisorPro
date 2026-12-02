@@ -1,46 +1,79 @@
 # VisorPro
 
-VisorPro is an advanced, fully native macOS utility designed to elevate your system experience by providing sleek, customizable on-screen displays (OSD) and trackers for everyday system events. Say goodbye to the native macOS volume and brightness overlays, and embrace a modern aesthetic that seamlessly integrates with your workspace.
+VisorPro is an advanced, fully native macOS utility that transforms your system HUDs and brings real-time, interactive on-screen displays (OSD) and trackers to your Mac. Whether you want to replace the default macOS overlays, switch between multiple visual styles on the fly, or get instant visual feedback for 20+ system events, VisorPro integrates seamlessly into your workflow.
 
 ## ✨ Features
 
-- **100% Native & Fast**: Built entirely in Swift and SwiftUI. Universally optimized for maximum performance on both **Apple Silicon (M-series)** and **Intel** processors.
-- **Interactive OSD Overlays**: Overlays are fully clickable. Interact with them to expand panels, change system states, or reveal more information on demand.
-- **6 Screen Positions**: Total layout freedom. Choose from 6 different locations on your screen to place the overlays exactly where they suit you best.
-- **Audio Feedback**: Set a custom invocation sound that subtly plays whenever an overlay appears on your screen.
-- **Ultimate Customizability**: Granular control via a rich Settings dashboard. You can freely toggle individual overlays on or off, tweaking their behavior to match your needs.
-- **System Trackers**: Real-time monitoring for Battery, Wi-Fi, Bluetooth, Peripherals, and Mac System states (CPU, RAM).
-- **Media Controls**: Enhanced visual feedback when playing/pausing or skipping media.
+- **100% Native & Fast**: Built entirely in Swift and SwiftUI, universally optimized for **Apple Silicon (M-series)** and **Intel** Macs.
+- **4 Distinct Overlay Styles**: Choose between **Default**, **Liquid Glass** (macOS 26+), **System** (macOS 26+), and **Classic** — or switch styles anytime from the Menu Bar.
+- **Interactive & Expandable Overlays**: Click any supported overlay in any style to expand it into a rich control panel (switch audio devices, control media playback, inspect CPU/RAM charts, manage AirPods modes, and more).
+- **Design Studio**: Customize your overlays with live previews — tweak color modes, animations, dismiss gestures (swipe or three-finger click), minimal mode, screen positions, margins, and custom invocation sounds.
+- **Multi-Display Support**: Display overlays on your active screen, primary display, or across all connected monitors simultaneously.
+- **Rich Trigger & Tracker Ecosystem**: Go far beyond volume and brightness with granular toggles for every system event.
+
+## 🎯 Triggers & Trackers
+
+VisorPro lets you choose exactly which system events trigger an overlay:
+
+### Hardware & Essentials
+- **Volume & Audio**: Volume changes with quick output device switching.
+- **Brightness**: Screen brightness and keyboard backlight adjustments.
+- **Battery**: Power source changes, charging status, and customizable battery percentage thresholds.
+- **Keyboard**: Caps Lock state and keyboard input source / language switching.
+- **Clipboard**: Rich clipboard history with formatting/image preservation and **Cycle Paste**.
+- **Date & Calendar**: Quick date, time, and upcoming calendar event glance.
+
+### System, Connectivity & Pro Trackers
+- **Media**: Now Playing track info, album art, playback controls, and clickable elapsed/remaining ring.
+- **Bluetooth & Accessories**: Device connections plus dedicated **AirPods** support (Left/Right/Case battery levels and ANC / Transparency mode switching).
+- **Wi-Fi**: Network connection changes and live network speed tracking.
+- **Privacy**: Real-time alerts when apps access your **Microphone**, **Camera**, or **Location**.
+- **System Performance**: Live **CPU** temperature/load and **RAM** usage charts.
+- **Focus & Theme**: Instant feedback when toggling macOS Focus modes or Dark/Light appearance.
+- **Peripherals & Displays**: USB/Thunderbolt device connections, external drives, and display changes.
+- **Trash**: Trash activity and file deletion notifications.
 
 ## 🖼️ Overlay Styles
 
-VisorPro offers multiple themes and layouts. Overlays react smoothly to your input and adapt to your workflow.
+VisorPro adapts to your taste and macOS version. You can switch styles in **Design Studio** or directly from the Menu Bar's **Overlay Style** submenu.
 
 ---
 
-### 🌙 Dark Mode
+### ✨ Default
 
-Designed to blend seamlessly with macOS Dark Mode, utilizing native background blurs.
+VisorPro's signature frosted pill with a clean border progress indicator and smooth expandability.
 
-<br>
-
-![Dark Overlay](https://github.com/user-attachments/assets/674e1c61-4da2-44a1-a189-68c6fac59fed)
+<!-- Replace with GitHub asset URL from: trailer/public/trailer2/styles/style_default.png -->
 
 ---
 
-### ☀️ Light Mode
+### 💧 Liquid Glass *(macOS 26+)*
 
-A bright, frosted-glass appearance that fits perfectly into daytime setups.
+A translucent, refractive glass appearance built natively for modern macOS.
 
-<br>
+<!-- Replace with GitHub asset URL from: trailer/public/trailer2/styles/style_liquid_glass.png -->
 
-![Light Overlay](https://github.com/user-attachments/assets/800a6045-fa97-4f94-b6b1-7573aa30917e)
+---
+
+###  System *(macOS 26+)*
+
+A modern, native-inspired pill HUD that blends right into macOS while still supporting VisorPro's expandable panels.
+
+<!-- Replace with GitHub asset URL from: trailer/public/trailer2/styles/style_system.png -->
+
+---
+
+### 🖥 Classic
+
+The nostalgic centered square macOS HUD, upgraded with VisorPro's optional click-to-expand panels.
+
+<!-- Replace with GitHub asset URL from: trailer/public/trailer2/styles/style_classic.png -->
 
 ---
 
 ### 📊 Expanded View (Interactive)
 
-Click on overlays to expand them into a rich dashboard showing real-time metrics like CPU/RAM usage, battery health, Wi-Fi, and connected peripherals.
+Click on overlays to expand them into a rich dashboard showing real-time metrics like CPU/RAM usage, battery health, Wi-Fi, media controls, and connected peripherals.
 
 <br>
 
