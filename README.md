@@ -43,7 +43,7 @@ VisorPro adapts to your taste and macOS version. You can switch styles in **Desi
 
 VisorPro's signature frosted pill with a clean border progress indicator and smooth expandability.
 
-<!-- Replace with GitHub asset URL from: trailer/public/trailer2/styles/style_default.png -->
+<img width="1512" height="982" alt="Screenshot 2026-11-28 at 16 41 38" src="https://github.com/user-attachments/assets/b1b017a8-decf-4fec-8cc6-94c5968b69cb" />
 
 ---
 
@@ -51,7 +51,7 @@ VisorPro's signature frosted pill with a clean border progress indicator and smo
 
 A translucent, refractive glass appearance built natively for modern macOS.
 
-<!-- Replace with GitHub asset URL from: trailer/public/trailer2/styles/style_liquid_glass.png -->
+<img width="1512" height="982" alt="Screenshot 2026-11-28 at 16 41 43" src="https://github.com/user-attachments/assets/aacc498c-55a3-4a09-a5a4-3631107a4c5e" />
 
 ---
 
@@ -59,7 +59,7 @@ A translucent, refractive glass appearance built natively for modern macOS.
 
 A modern, native-inspired pill HUD that blends right into macOS while still supporting VisorPro's expandable panels.
 
-<!-- Replace with GitHub asset URL from: trailer/public/trailer2/styles/style_system.png -->
+<img width="1512" height="982" alt="Screenshot 2026-11-28 at 16 41 49" src="https://github.com/user-attachments/assets/81b2f908-ccb3-474f-9958-7963e9e228b7" />
 
 ---
 
@@ -67,7 +67,7 @@ A modern, native-inspired pill HUD that blends right into macOS while still supp
 
 The nostalgic centered square macOS HUD, upgraded with VisorPro's optional click-to-expand panels.
 
-<!-- Replace with GitHub asset URL from: trailer/public/trailer2/styles/style_classic.png -->
+<img width="1512" height="982" alt="Screenshot 2026-11-28 at 16 41 54" src="https://github.com/user-attachments/assets/abd35fce-dad8-499c-a3c0-fe9da6161440" />
 
 ---
 
@@ -77,7 +77,7 @@ Click on overlays to expand them into a rich dashboard showing real-time metrics
 
 <br>
 
-![Expanded Overlay](https://github.com/user-attachments/assets/4428f6fb-a97d-4dc8-9e3c-3a8e08c600bf)
+<img width="1440" height="900" alt="644700237-4428f6fb-a97d-4dc8-9e3c-3a8e08c600bf Edited" src="https://github.com/user-attachments/assets/dc909434-29c9-4582-8cf7-166dad880358" />
 
 ---
 
