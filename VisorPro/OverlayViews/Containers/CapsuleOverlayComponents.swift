@@ -147,21 +147,26 @@ struct LiquidGlassBackgroundModifier: ViewModifier {
     var isPreview: Bool = false
     var isDark: Bool = true
     @Environment(\.colorScheme) var colorScheme
+    @AppStorage("highContrastLevel") private var highContrastLevel: Double = 0.0
 
     func body(content: Content) -> some View {
+        let hc = min(1.0, max(0.0, highContrastLevel))
+        let backingColor: Color = hc > 0.001
+            ? Color.black.opacity((isDark ? 0.05 : 0.0) + (isDark ? 0.50 : 0.20) * hc)
+            : (isDark ? Color.black.opacity(0.05) : Color.white.opacity(0.04))
         if #available(macOS 26.0, *) {
             content
                 .background(
-                    shape.fill(
-                        isDark ? Color.black.opacity(0.05) : Color.white.opacity(0.04)
-                    )
+                    shape.fill(backingColor)
                 )
                 .glassEffect(.regular, in: shape)
                 .materialActiveAppearance(.active)
                 .environment(\.controlActiveState, .key)
+                .animation(nil, value: highContrastLevel)
         } else {
             content
                 .background(.regularMaterial, in: shape)
+                .animation(nil, value: highContrastLevel)
         }
     }
 }

@@ -4,10 +4,26 @@ struct FileDeletedOverlayView: View {
     @State private var isExpanded: Bool = false
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("fileDeletedAllowExpansion") private var fileDeletedAllowExpansion: Bool = true
     var isPreview: Bool = false
     
 
+
+    private func formattedFileSize(_ sizeMB: Double) -> String {
+        if sizeMB < 0 { return "Folder" }
+        if sizeMB >= 1024.0 {
+            return String(format: "%.2f GB", sizeMB / 1024.0)
+        } else if sizeMB >= 1.0 {
+            return String(format: "%.1f MB", sizeMB)
+        }
+        let kb = sizeMB * 1024.0
+        if kb >= 1.0 {
+            return String(format: "%.0f KB", kb)
+        }
+        let bytes = max(0, Int(round(kb * 1024.0)))
+        return "\(bytes) B"
+    }
 
     private func getFileIconInfo(fileName: String) -> String {
         let ext = fileName.split(separator: ".").last?.lowercased() ?? ""
@@ -89,12 +105,20 @@ struct FileDeletedOverlayView: View {
                     }
                     
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Moved to Trash")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundColor(.secondary)
+                        if overlaySizeMode == .big {
+                            let sizeLabel = formattedFileSize(fileSizeMB)
+                            Text("Moved to Trash • \(sizeLabel)")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        } else {
+                            Text("Moved to Trash")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                        }
                         
                         Text(fileName)
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .font(.system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded))
                             .foregroundColor(.primary)
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -127,7 +151,7 @@ struct FileDeletedOverlayView: View {
                                 .font(.system(size: 11, weight: .medium, design: .rounded))
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)
-                            Text(fileSizeMB < 0 ? "--" : (fileSizeMB >= 1000 ? String(format: "%.2f GB", fileSizeMB / 1000.0) : String(format: "%.2f MB", fileSizeMB)))
+                            Text(fileSizeMB < 0 ? "--" : formattedFileSize(fileSizeMB))
                                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                                 .foregroundColor(.primary)
                                 .lineLimit(1)

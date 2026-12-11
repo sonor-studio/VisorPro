@@ -4,6 +4,7 @@ struct TrashOverlayView: View {
     @State private var isExpanded: Bool = false
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("trashAllowExpansion") private var trashAllowExpansion: Bool = true
     var isPreview: Bool = false
     
@@ -61,14 +62,26 @@ struct TrashOverlayView: View {
                         .frame(width: 26, height: 24)
                     
                     VStack(alignment: .leading, spacing: 2) {
-                        Text((!isPreview && overlayState.trashAutoEmptied) ? "Trash Emptied" : "Trash is Full")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundColor(.secondary)
+                        if (!isPreview && overlayState.trashAutoEmptied) {
+                            Text("Trash Emptied")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                        } else if overlaySizeMode == .big {
+                            let rawPct = Int(round((currentSize / max(threshold, 0.1)) * 100))
+                            Text("Trash is Full • \(rawPct)%")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        } else {
+                            Text("Trash is Full")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                        }
                         
                         HStack(alignment: .bottom, spacing: 4) {
                             if (!isPreview && overlayState.trashAutoEmptied) {
                                 Text(String(format: "%.2f", overlayState.trashFreedSizeGB))
-                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                    .font(.system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded))
                                     .foregroundColor(.primary)
                                 Text("GB Freed")
                                     .font(.system(size: 11, weight: .medium, design: .rounded))
@@ -76,7 +89,7 @@ struct TrashOverlayView: View {
                                     .padding(.bottom, 1)
                             } else {
                                 Text("\(String(format: "%.2f", currentSize)) / \(String(format: "%.0f", threshold))")
-                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                    .font(.system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded))
                                     .foregroundColor(.primary)
                                 Text("GB")
                                     .font(.system(size: 11, weight: .medium, design: .rounded))

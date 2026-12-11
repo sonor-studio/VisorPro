@@ -3,6 +3,7 @@ import SwiftUI
 struct ThemeSettingsView: View {
     @AppStorage("PremiumLicenseKey") private var savedLicenseKey = ""
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @ObservedObject private var permissionManager = PermissionManager.shared
     @AppStorage("themeOverlayPosition") private var themeOverlayPosition: String = "top"
     @AppStorage("overlayPositionMode") private var overlayPositionMode: String = "custom"
@@ -22,7 +23,9 @@ struct ThemeSettingsView: View {
                             
                             HStack(spacing: 20) {
                                 ThemeOverlayView(isPreview: true, previewIsDark: false).applyTheme(mediaKeyManager.overlayTheme)
-                                ThemeOverlayView(isPreview: true, previewIsDark: true).applyTheme(mediaKeyManager.overlayTheme)
+                                if overlaySizeMode != .big {
+                                    ThemeOverlayView(isPreview: true, previewIsDark: true).applyTheme(mediaKeyManager.overlayTheme)
+                                }
                             }
                             .scaleEffect(0.85)
                         }
@@ -71,7 +74,9 @@ struct ThemeSettingsView: View {
                                 
                                 HStack(spacing: 20) {
                                     ThemeOverlayView(isPreview: true, previewIsDark: false).applyTheme(mediaKeyManager.overlayTheme)
-                                    ThemeOverlayView(isPreview: true, previewIsDark: true).applyTheme(mediaKeyManager.overlayTheme)
+                                    if overlaySizeMode != .big {
+                                        ThemeOverlayView(isPreview: true, previewIsDark: true).applyTheme(mediaKeyManager.overlayTheme)
+                                    }
                                 }
                                 .scaleEffect(0.85)
                             }

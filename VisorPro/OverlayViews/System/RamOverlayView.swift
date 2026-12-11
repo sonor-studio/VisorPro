@@ -4,6 +4,7 @@ struct RamOverlayView: View {
     @State private var isExpanded: Bool = false
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("ramAllowExpansion") private var ramAllowExpansion: Bool = true
     @ObservedObject var metrics = SystemMetricsRelay.shared
     var isPreview: Bool = false
@@ -63,9 +64,9 @@ struct RamOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 12) {
                     Image(systemName: "memorychip")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 21 : 18, weight: .medium))
                         .foregroundColor(.primary)
-                        .frame(width: 26, height: 24)
+                        .frame(width: overlaySizeMode == .big ? 30 : 26, height: 24)
                         .padding(.leading, 16 + 4 + 3)
                     
                     VStack(alignment: .leading, spacing: 2) {
@@ -75,19 +76,39 @@ struct RamOverlayView: View {
                         
                         HStack(alignment: .bottom, spacing: 4) {
                             Text(String(format: "%.1f", used))
-                                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                .font(.system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded))
                                 .foregroundColor(.primary)
                             Text(String(format: "/ %.1f GB", total))
                                 .font(.system(size: 11, weight: .medium, design: .rounded))
                                 .foregroundColor(.secondary)
                                 .padding(.bottom, 1)
-                            Text(String(format: "(%.0f%%)", percent))
-                                .font(.system(size: 11, weight: .medium, design: .rounded))
-                                .foregroundColor(.secondary)
-                                .padding(.bottom, 1)
+                            if overlaySizeMode != .big {
+                                Text(String(format: "(%.0f%%)", percent))
+                                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                                    .foregroundColor(.secondary)
+                                    .padding(.bottom, 1)
+                            }
                         }
                     }
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 8)
+
+                    if overlaySizeMode == .big, let top = processes.first {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("Top App (\(String(format: "%.1f", top.ramGB)) GB)")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                            MarqueeText(
+                                text: top.name,
+                                font: .system(size: 12, weight: .semibold, design: .rounded),
+                                foregroundColor: .primary,
+                                alignment: .trailing
+                            )
+                            .frame(height: 15)
+                        }
+                        .frame(maxWidth: 135, alignment: .trailing)
+                        .padding(.trailing, 23)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             },

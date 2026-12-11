@@ -3,6 +3,7 @@ import SwiftUI
 struct BluetoothSettingsView: View {
     @AppStorage("PremiumLicenseKey") private var savedLicenseKey = ""
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @ObservedObject private var permissionManager = PermissionManager.shared
     @AppStorage("bluetoothOverlayPosition") private var bluetoothOverlayPosition: String = "top"
     @AppStorage("overlayPositionMode") private var overlayPositionMode: String = "custom"
@@ -24,7 +25,9 @@ struct BluetoothSettingsView: View {
                             HStack(spacing: 20) {
                                 BluetoothOverlayView(isPreview: true, previewIsConnected: true, previewDeviceName: "AirPods Pro").applyTheme(mediaKeyManager.overlayTheme)
                             
-                                BluetoothOverlayView(isPreview: true, previewIsConnected: false, previewDeviceName: "Magic Mouse").applyTheme(mediaKeyManager.overlayTheme)
+                                if overlaySizeMode != .big {
+                                    BluetoothOverlayView(isPreview: true, previewIsConnected: false, previewDeviceName: "Magic Mouse").applyTheme(mediaKeyManager.overlayTheme)
+                                }
                             }
                             .scaleEffect(0.85)
                         }
@@ -47,7 +50,9 @@ struct BluetoothSettingsView: View {
                             HStack(spacing: 20) {
                                 BluetoothOverlayView(isPreview: true, previewIsConnected: true, previewDeviceName: "AirPods Pro").applyTheme(mediaKeyManager.overlayTheme)
                             
-                                BluetoothOverlayView(isPreview: true, previewIsConnected: false, previewDeviceName: "Magic Mouse").applyTheme(mediaKeyManager.overlayTheme)
+                                if overlaySizeMode != .big {
+                                    BluetoothOverlayView(isPreview: true, previewIsConnected: false, previewDeviceName: "Magic Mouse").applyTheme(mediaKeyManager.overlayTheme)
+                                }
                             }
                             .scaleEffect(0.85)
                         }
@@ -109,7 +114,9 @@ struct BluetoothSettingsView: View {
                                 HStack(spacing: 20) {
                                     BluetoothOverlayView(isPreview: true, previewIsConnected: true, previewDeviceName: "AirPods Pro").applyTheme(mediaKeyManager.overlayTheme)
                                 
-                                    BluetoothOverlayView(isPreview: true, previewIsConnected: false, previewDeviceName: "Magic Mouse").applyTheme(mediaKeyManager.overlayTheme)
+                                    if overlaySizeMode != .big {
+                                        BluetoothOverlayView(isPreview: true, previewIsConnected: false, previewDeviceName: "Magic Mouse").applyTheme(mediaKeyManager.overlayTheme)
+                                    }
                                 }
                                 .scaleEffect(0.85)
                             }

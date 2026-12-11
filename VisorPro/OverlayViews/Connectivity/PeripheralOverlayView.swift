@@ -4,6 +4,7 @@ import Combine
 struct PeripheralOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @State private var isExpanded: Bool = false
     @AppStorage("peripheralAllowExpansion") private var peripheralAllowExpansion: Bool = true
     @State private var isEjecting = false
@@ -170,22 +171,34 @@ struct PeripheralOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 12) {
                     Image(systemName: iconName)
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 21 : 18, weight: .medium))
                         .foregroundColor(isConnected ? .primary : .secondary)
-                        .frame(width: 26, height: 24)
+                        .frame(width: overlaySizeMode == .big ? 30 : 26, height: 24)
                     
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(isConnected ? "Connected" : "Disconnected")
+                        Text(isConnected ? (overlaySizeMode == .big ? "Connected • \(type.capitalized)" : "Connected") : "Disconnected")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                             .foregroundColor(.secondary)
+                            .lineLimit(1)
                         
-                        MarqueeText(text: deviceName, font: .system(size: 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
+                        MarqueeText(text: deviceName, font: .system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
                     }
-                    Spacer(minLength: 0)
-                    
+                    Spacer(minLength: 8)
+
+                    if overlaySizeMode == .big, hasBattery, let battery = batteryLevel {
+                        HStack(spacing: 4) {
+                            Image(systemName: battery >= 85 ? "battery.100" : (battery >= 60 ? "battery.75" : (battery >= 35 ? "battery.50" : "battery.25")))
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(battery <= 20 ? .red : .secondary)
+                            Text("\(battery)%")
+                                .font(.system(size: 14, weight: .bold, design: .rounded))
+                                .foregroundColor(.primary)
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                    }
                 }
                 .padding(.leading, 23)
-                .padding(.trailing, 12)
+                .padding(.trailing, (overlaySizeMode == .big && hasBattery && batteryLevel != nil) ? 23 : 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             },
             expandedContent: {

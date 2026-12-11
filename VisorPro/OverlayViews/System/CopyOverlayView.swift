@@ -15,6 +15,7 @@ struct CopyOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
     @Environment(\.overlayForcedStyle) var overlayForcedStyle
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     var isPreview: Bool = false
     var previewAction: String? = nil
     var previewCustomText: String? = nil
@@ -206,17 +207,29 @@ struct CopyOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 0) {
                     Image(systemName: actionIcon)
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 21 : 18, weight: .medium))
                         .foregroundColor(.primary)
-                        .frame(width: 26, height: 24)
+                        .frame(width: overlaySizeMode == .big ? 30 : 26, height: 24)
                         .padding(.leading, 23)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(actionTitle)
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundColor(.secondary)
+                        if overlaySizeMode == .big {
+                            let itemLen = displayedItemText.count
+                            let histCount = currentHistory.count
+                            let detailSuffix = isCycleMode && histCount > 0
+                                ? "\(overlayState.clipboardCycleIndex + 1)/\(histCount)"
+                                : (itemLen > 0 ? "\(itemLen) chars" : (histCount > 0 ? "\(histCount) items" : nil))
+                            Text(detailSuffix.map { "\(actionTitle) • \($0)" } ?? actionTitle)
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        } else {
+                            Text(actionTitle)
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                        }
 
-                        MarqueeText(text: masked(displayedItemText), font: .system(size: 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
+                        MarqueeText(text: masked(displayedItemText), font: .system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
                             .frame(height: 18)
                             .id("marquee-\(isExpanded)-\(overlayState.clipboardCycleIndex)")
                             .transition(.identity)

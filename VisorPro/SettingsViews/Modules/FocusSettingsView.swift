@@ -4,6 +4,7 @@ import TelemetryClient
 struct FocusSettingsView: View {
     @AppStorage("PremiumLicenseKey") private var savedLicenseKey = ""
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @ObservedObject private var permissionManager = PermissionManager.shared
     @AppStorage("focusOverlayPosition") private var focusOverlayPosition: String = "top"
     @AppStorage("overlayPositionMode") private var overlayPositionMode: String = "custom"
@@ -53,8 +54,10 @@ struct FocusSettingsView: View {
                             HStack(spacing: 20) {
                                 FocusOverlayView(isPreview: true, previewIsActive: true, previewModeName: focusDetailMode ? "Work" : "Focus")
                                     .applyTheme(mediaKeyManager.overlayTheme)
-                                FocusOverlayView(isPreview: true, previewIsActive: false, previewModeName: focusDetailMode ? "Work" : "Focus")
-                                    .applyTheme(mediaKeyManager.overlayTheme)
+                                if overlaySizeMode != .big {
+                                    FocusOverlayView(isPreview: true, previewIsActive: false, previewModeName: focusDetailMode ? "Work" : "Focus")
+                                        .applyTheme(mediaKeyManager.overlayTheme)
+                                }
                             }
                             .scaleEffect(0.85)
                         }

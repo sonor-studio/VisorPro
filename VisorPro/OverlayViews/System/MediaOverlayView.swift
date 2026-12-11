@@ -4,6 +4,7 @@ import Combine
 struct MediaOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("mediaAllowExpansion") private var mediaAllowExpansion: Bool = true
     @AppStorage("mediaAllowInteractivity") private var mediaAllowInteractivity: Bool = true
     var isPreview: Bool = false
@@ -221,11 +222,11 @@ struct MediaOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 14) {
                     Image(systemName: actionIcon)
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 22 : 18, weight: .medium))
                         .foregroundColor(.primary)
-                        .frame(width: 26, height: 24)
+                        .frame(width: overlaySizeMode == .big ? 30 : 26, height: 24)
                     
-                    VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: overlaySizeMode == .big ? 2 : 0) {
                         Group {
                             if actualDuration > 0 {
                                 HStack(spacing: 4) {
@@ -262,21 +263,30 @@ struct MediaOverlayView: View {
                         }
                         .frame(height: 17, alignment: .center)
                         
-                        MarqueeText(text: actualTitle, font: .system(size: 13, weight: .bold, design: .rounded), foregroundColor: .primary)
-                            .frame(height: 17, alignment: .center)
+                        MarqueeText(text: actualTitle, font: .system(size: overlaySizeMode == .big ? 15 : 13, weight: .bold, design: .rounded), foregroundColor: .primary)
+                            .frame(height: overlaySizeMode == .big ? 20 : 17, alignment: .center)
                             
                         Group {
                             if !actualArtist.isEmpty {
-                                MarqueeText(text: actualArtist, font: .system(size: 11, weight: .regular, design: .rounded), foregroundColor: Color.primary.opacity(0.70))
+                                MarqueeText(text: actualArtist, font: .system(size: overlaySizeMode == .big ? 12 : 11, weight: .regular, design: .rounded), foregroundColor: Color.primary.opacity(0.70))
                             } else {
                                 Color.clear
                             }
                         }
-                        .frame(height: 17, alignment: .center)
+                        .frame(height: overlaySizeMode == .big ? 19 : 17, alignment: .center)
                     }
-                    .frame(height: 54)
+                    .frame(height: overlaySizeMode == .big ? 62 : 54)
 
-                    
+                    if overlaySizeMode == .big && mediaAllowInteractivity {
+                        ZStack {
+                            Circle()
+                                .fill(Color.primary.opacity(0.1))
+                                .frame(width: 34, height: 34)
+                            Image(systemName: actualIsPlaying ? "pause.fill" : "play.fill")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundColor(.primary)
+                        }
+                    }
                 }
                 .frame(maxHeight: .infinity)
                 .padding(.horizontal, 16 + 4 + 3)

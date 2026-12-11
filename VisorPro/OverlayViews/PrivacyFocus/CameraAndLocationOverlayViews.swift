@@ -4,6 +4,7 @@ import Foundation
 struct CameraOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("cameraAllowExpansion") private var cameraAllowExpansion: Bool = true
     @State private var isExpanded: Bool = false
 
@@ -50,16 +51,24 @@ struct CameraOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 14) {
                     Image(systemName: actualIsActive ? "video.fill" : "video.slash.fill")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 21 : 18, weight: .medium))
                         .foregroundColor(actualIsActive ? .primary : .secondary)
-                        .frame(width: 24)
+                        .frame(width: overlaySizeMode == .big ? 28 : 24)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(actionTitle)
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundColor(.secondary)
+                        if overlaySizeMode == .big && actualIsActive {
+                            let clientName = isPreview ? "FaceTime" : overlayState.activeCameraClientName
+                            Text(clientName.isEmpty ? actionTitle : "\(actionTitle) • \(clientName)")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        } else {
+                            Text(actionTitle)
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                        }
 
-                        MarqueeText(text: isPreview ? "FaceTime HD Camera" : (overlayState.activeCameraName.isEmpty ? "Camera" : overlayState.activeCameraName), font: .system(size: 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
+                        MarqueeText(text: isPreview ? "FaceTime HD Camera" : (overlayState.activeCameraName.isEmpty ? "Camera" : overlayState.activeCameraName), font: .system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
                     }
 
                     Spacer(minLength: 8)
@@ -167,6 +176,7 @@ struct CameraOverlayView: View {
 struct LocationOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @State private var isExpanded: Bool = false
 
     var isPreview: Bool = false

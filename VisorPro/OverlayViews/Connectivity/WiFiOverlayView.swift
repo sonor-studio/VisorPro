@@ -74,6 +74,7 @@ struct StatRow: View {
 struct WiFiOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("wifiAllowExpansion") private var wifiAllowExpansion: Bool = true
     @AppStorage("enableBouncyExpansion") private var enableBouncyExpansion: Bool = true
     @AppStorage("wifiShowSpeedTest") private var wifiShowSpeedTest: Bool = true
@@ -161,16 +162,25 @@ struct WiFiOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 12) {
                     Image(systemName: iconName)
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 21 : 18, weight: .medium))
                         .foregroundColor(actualIsConnected ? .primary : .secondary)
-                        .frame(width: 26, height: 24)
+                        .frame(width: overlaySizeMode == .big ? 30 : 26, height: 24)
                     
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(actionTitle)
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundColor(.secondary)
+                        if overlaySizeMode == .big {
+                            let statusTitle = actualIsConnected ? "Connected" : "Disconnected"
+                            let ip = isPreview ? "192.168.1.12" : overlayState.wiFiIPAddress
+                            Text(actualIsConnected ? (ip.map { "\(statusTitle) • \($0)" } ?? statusTitle) : statusTitle)
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        } else {
+                            Text(actionTitle)
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                        }
                         
-                        MarqueeText(text: actualSSID.isEmpty ? "No Network" : actualSSID, font: .system(size: 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
+                        MarqueeText(text: actualSSID.isEmpty ? "No Network" : actualSSID, font: .system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
                     }
                     Spacer(minLength: 0)
                     
@@ -178,10 +188,10 @@ struct WiFiOverlayView: View {
                         ZStack {
                             Circle()
                                 .fill(Color.primary.opacity(0.1))
-                                .frame(width: 32, height: 32)
+                                .frame(width: overlaySizeMode == .big ? 34 : 32, height: overlaySizeMode == .big ? 34 : 32)
                             
                             Image(systemName: "wifi.slash")
-                                .font(.system(size: 12, weight: .bold))
+                                .font(.system(size: overlaySizeMode == .big ? 13 : 12, weight: .bold))
                                 .foregroundColor(.primary)
                         }
                     }
@@ -449,12 +459,21 @@ struct WiFiOverlayView: View {
                 }
             }
         )
+        .onAppear {
+            if overlaySizeMode == .big && actualIsConnected && !isPreview && overlayState.wiFiIPAddress == nil {
+                mediaKeyManager.fetchWiFiDetails()
+            }
+        }
         .onChange(of: overlayState.wiFiEventId) { _, _ in
             NetworkSpeedManager.shared.cancelCurrentTest()
             speedTestResult = nil
             testFailed = false
             isTestingSpeed = false
-            
+
+            if overlaySizeMode == .big && actualIsConnected && !isPreview {
+                mediaKeyManager.fetchWiFiDetails()
+            }
+
             if isExpanded {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     isExpanded = false

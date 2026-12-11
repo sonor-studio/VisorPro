@@ -47,6 +47,10 @@ extension MediaKeyManager {
 
                 self.scheduleOverlayHide(for: "wifi")
 
+                if isConnected && OverlaySizeMode.current == .big {
+                    self.fetchWiFiDetails()
+                }
+
             }
 
             
@@ -103,8 +107,9 @@ extension MediaKeyManager {
                     let interfaceInfo = ptr?.pointee
                     let addrFamily = interfaceInfo?.ifa_addr.pointee.sa_family
                     if addrFamily == UInt8(AF_INET) {
+                        let targetIfName = interface?.interfaceName ?? "en0"
                         let name = String(cString: (interfaceInfo?.ifa_name)!)
-                        if name == "en0" { // en0 is typically Wi-Fi on Mac
+                        if name == targetIfName {
                             var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
                             getnameinfo(interfaceInfo?.ifa_addr, socklen_t((interfaceInfo?.ifa_addr.pointee.sa_len)!),
                                         &hostname, socklen_t(hostname.count),

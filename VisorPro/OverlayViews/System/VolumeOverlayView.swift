@@ -3,6 +3,7 @@ import SwiftUI
 struct VolumeOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("volumeFillCenter") private var volumeFillCenter: Bool = false
     @AppStorage("volumeAllowExpansion") private var volumeAllowExpansion: Bool = true
     @AppStorage("volumeAllowInteractivity") private var volumeAllowInteractivity: Bool = true
@@ -189,12 +190,23 @@ struct VolumeOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 14) {
                     Image(systemName: iconName)
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 22 : 18, weight: .medium))
                         .foregroundColor(actualIsMuted ? .secondary : .primary)
-                        .frame(width: 26, height: 24)
+                        .frame(width: overlaySizeMode == .big ? 30 : 26, height: 24)
                     
-                    MarqueeText(text: actualIsMuted ? "Muted" : actualDeviceName, font: .system(size: 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
-                        .id(actualIsMuted ? "muted" : actualDeviceName)
+                    if overlaySizeMode == .big {
+                        VStack(alignment: .leading, spacing: 2) {
+                            MarqueeText(text: actualIsMuted ? "Muted" : actualDeviceName, font: .system(size: 15, weight: .semibold, design: .rounded), foregroundColor: .primary)
+                                .id(actualIsMuted ? "muted" : actualDeviceName)
+                            Text(currentDevices.count > 1 ? "Volume • \(currentDevices.count) outputs" : "Audio Output")
+                                .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        }
+                    } else {
+                        MarqueeText(text: actualIsMuted ? "Muted" : actualDeviceName, font: .system(size: 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
+                            .id(actualIsMuted ? "muted" : actualDeviceName)
+                    }
                     
                     Spacer(minLength: 8)
                     

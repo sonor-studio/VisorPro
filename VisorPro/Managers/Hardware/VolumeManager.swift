@@ -14,7 +14,7 @@ class VolumeManager {
     private var lastProgrammaticChangeTime: Date = Date.distantPast
     var lastRouteChangeTime: Date = Date.distantPast
 
-    private var currentOutputDeviceID: AudioDeviceID = 0
+    private var listenedOutputDeviceIDs: [AudioDeviceID] = []
     private var volumeListenerBlock: AudioObjectPropertyListenerBlock?
     private var muteListenerBlock: AudioObjectPropertyListenerBlock?
 
@@ -87,9 +87,10 @@ class VolumeManager {
             AudioObjectID(kAudioObjectSystemObject),
             &devicesAddress,
             DispatchQueue.main
-        ) { _, _ in
+        ) { [weak self] _, _ in
             DispatchQueue.main.async {
                 MediaKeyManager.shared.audioDevicesChanged = UUID()
+                self?.setupVolumeListener()
             }
         }
     }
@@ -105,79 +106,7 @@ class VolumeManager {
 
         AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &defaultOutputDeviceID)
 
-        var volume: Float = 0.5
-        var isMuted: UInt32 = 0
-        var volSize = UInt32(MemoryLayout<Float>.size)
-
-        var virtualVolAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
-            mScope: kAudioDevicePropertyScopeOutput,
-            mElement: kAudioObjectPropertyElementMain
-        )
-
-        var tempVolume: Float = 0.0
-        if AudioObjectGetPropertyData(defaultOutputDeviceID, &virtualVolAddress, 0, nil, &volSize, &tempVolume) == noErr {
-            volume = tempVolume
-        } else {
-            var volAddress = AudioObjectPropertyAddress(
-                mSelector: kAudioDevicePropertyVolumeScalar,
-                mScope: kAudioDevicePropertyScopeOutput,
-                mElement: kAudioObjectPropertyElementMain
-            )
-
-            if AudioObjectHasProperty(defaultOutputDeviceID, &volAddress) {
-                if AudioObjectGetPropertyData(defaultOutputDeviceID, &volAddress, 0, nil, &volSize, &tempVolume) == noErr {
-                    volume = tempVolume
-                }
-            } else {
-                volAddress.mElement = 1
-                var leftVolume: Float = -1.0
-                if AudioObjectHasProperty(defaultOutputDeviceID, &volAddress) {
-                    if AudioObjectGetPropertyData(defaultOutputDeviceID, &volAddress, 0, nil, &volSize, &tempVolume) == noErr {
-                        leftVolume = tempVolume
-                    }
-                }
-
-                volAddress.mElement = 2
-                var rightVolume: Float = -1.0
-                if AudioObjectHasProperty(defaultOutputDeviceID, &volAddress) {
-                    if AudioObjectGetPropertyData(defaultOutputDeviceID, &volAddress, 0, nil, &volSize, &tempVolume) == noErr {
-                        rightVolume = tempVolume
-                    }
-                }
-
-                if leftVolume >= 0 && rightVolume >= 0 {
-                    volume = max(leftVolume, rightVolume)
-                } else if leftVolume >= 0 {
-                    volume = leftVolume
-                } else if rightVolume >= 0 {
-                    volume = rightVolume
-                }
-            }
-        }
-
-        var muteAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyMute,
-            mScope: kAudioDevicePropertyScopeOutput,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var muteSize = UInt32(MemoryLayout<UInt32>.size)
-
-        if AudioObjectHasProperty(defaultOutputDeviceID, &muteAddress) {
-            AudioObjectGetPropertyData(defaultOutputDeviceID, &muteAddress, 0, nil, &muteSize, &isMuted)
-        } else {
-            muteAddress.mElement = 1
-            if AudioObjectHasProperty(defaultOutputDeviceID, &muteAddress) {
-                AudioObjectGetPropertyData(defaultOutputDeviceID, &muteAddress, 0, nil, &muteSize, &isMuted)
-            } else {
-                muteAddress.mElement = 2
-                if AudioObjectHasProperty(defaultOutputDeviceID, &muteAddress) {
-                    AudioObjectGetPropertyData(defaultOutputDeviceID, &muteAddress, 0, nil, &muteSize, &isMuted)
-                }
-            }
-        }
-
-        return (volume, isMuted != 0)
+        return getEffectiveSystemVolume(for: defaultOutputDeviceID)
     }
 
     private func setSystemVolumeCoreAudio(volume: Float, mute: Bool) {
@@ -190,34 +119,7 @@ class VolumeManager {
         )
         AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &defaultOutputDeviceID)
 
-        var volAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyVolumeScalar,
-            mScope: kAudioDevicePropertyScopeOutput,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var vol = volume
-        let masterStatus = AudioObjectSetPropertyData(defaultOutputDeviceID, &volAddress, 0, nil, UInt32(MemoryLayout<Float>.size), &vol)
-        if masterStatus != noErr {
-            // Master element not supported — set both channels individually
-            volAddress.mElement = 1
-            AudioObjectSetPropertyData(defaultOutputDeviceID, &volAddress, 0, nil, UInt32(MemoryLayout<Float>.size), &vol)
-            volAddress.mElement = 2
-            AudioObjectSetPropertyData(defaultOutputDeviceID, &volAddress, 0, nil, UInt32(MemoryLayout<Float>.size), &vol)
-        }
-
-        var muteAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyMute,
-            mScope: kAudioDevicePropertyScopeOutput,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var muteVal: UInt32 = mute ? 1 : 0
-        let muteStatus = AudioObjectSetPropertyData(defaultOutputDeviceID, &muteAddress, 0, nil, UInt32(MemoryLayout<UInt32>.size), &muteVal)
-        if muteStatus != noErr {
-            muteAddress.mElement = 1
-            AudioObjectSetPropertyData(defaultOutputDeviceID, &muteAddress, 0, nil, UInt32(MemoryLayout<UInt32>.size), &muteVal)
-            muteAddress.mElement = 2
-            AudioObjectSetPropertyData(defaultOutputDeviceID, &muteAddress, 0, nil, UInt32(MemoryLayout<UInt32>.size), &muteVal)
-        }
+        setEffectiveSystemVolume(for: defaultOutputDeviceID, volume: volume, mute: mute)
     }
 
     func getInputVolumeCoreAudio() -> (Float, Bool)? {
@@ -504,35 +406,12 @@ class VolumeManager {
     }
 
     private func setupVolumeListener() {
-        if currentOutputDeviceID != 0 {
-            if let volBlock = volumeListenerBlock {
-                var virtualAddress = AudioObjectPropertyAddress(
-                    mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
-                    mScope: kAudioDevicePropertyScopeOutput,
-                    mElement: kAudioObjectPropertyElementMain
-                )
-                AudioObjectRemovePropertyListenerBlock(currentOutputDeviceID, &virtualAddress, DispatchQueue.main, volBlock)
-
-                var volAddress = AudioObjectPropertyAddress(
-                    mSelector: kAudioDevicePropertyVolumeScalar,
-                    mScope: kAudioDevicePropertyScopeOutput,
-                    mElement: kAudioObjectPropertyElementMain
-                )
-                AudioObjectRemovePropertyListenerBlock(currentOutputDeviceID, &volAddress, DispatchQueue.main, volBlock)
-                volAddress.mElement = 1
-                AudioObjectRemovePropertyListenerBlock(currentOutputDeviceID, &volAddress, DispatchQueue.main, volBlock)
-                volAddress.mElement = 2
-                AudioObjectRemovePropertyListenerBlock(currentOutputDeviceID, &volAddress, DispatchQueue.main, volBlock)
-            }
-            if let muteBlock = muteListenerBlock {
-                var muteAddress = AudioObjectPropertyAddress(
-                    mSelector: kAudioDevicePropertyMute,
-                    mScope: kAudioDevicePropertyScopeOutput,
-                    mElement: kAudioObjectPropertyElementMain
-                )
-                AudioObjectRemovePropertyListenerBlock(currentOutputDeviceID, &muteAddress, DispatchQueue.main, muteBlock)
+        if let volBlock = volumeListenerBlock, let muteBlock = muteListenerBlock {
+            for prevDeviceID in listenedOutputDeviceIDs {
+                removeVolumeAndMuteListeners(from: prevDeviceID, volBlock: volBlock, muteBlock: muteBlock)
             }
         }
+        listenedOutputDeviceIDs.removeAll()
 
         var defaultOutputDeviceID = AudioDeviceID(0)
         var size = UInt32(MemoryLayout<AudioDeviceID>.size)
@@ -543,45 +422,22 @@ class VolumeManager {
         )
         AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &defaultOutputDeviceID)
 
-        currentOutputDeviceID = defaultOutputDeviceID
-
         if defaultOutputDeviceID != 0 {
             let volBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
                 self?.handleExternalVolumeChange()
             }
             volumeListenerBlock = volBlock
 
-            var virtualAddress = AudioObjectPropertyAddress(
-                mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
-                mScope: kAudioDevicePropertyScopeOutput,
-                mElement: kAudioObjectPropertyElementMain
-            )
-            _ = AudioObjectAddPropertyListenerBlock(defaultOutputDeviceID, &virtualAddress, DispatchQueue.main, volBlock)
-
-            var volAddress = AudioObjectPropertyAddress(
-                mSelector: kAudioDevicePropertyVolumeScalar,
-                mScope: kAudioDevicePropertyScopeOutput,
-                mElement: kAudioObjectPropertyElementMain
-            )
-            _ = AudioObjectAddPropertyListenerBlock(defaultOutputDeviceID, &volAddress, DispatchQueue.main, volBlock)
-
-            volAddress.mElement = 1
-            _ = AudioObjectAddPropertyListenerBlock(defaultOutputDeviceID, &volAddress, DispatchQueue.main, volBlock)
-
-            volAddress.mElement = 2
-            _ = AudioObjectAddPropertyListenerBlock(defaultOutputDeviceID, &volAddress, DispatchQueue.main, volBlock)
-
             let mBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
                 self?.handleExternalVolumeChange()
             }
             muteListenerBlock = mBlock
 
-            var muteAddress = AudioObjectPropertyAddress(
-                mSelector: kAudioDevicePropertyMute,
-                mScope: kAudioDevicePropertyScopeOutput,
-                mElement: kAudioObjectPropertyElementMain
-            )
-            _ = AudioObjectAddPropertyListenerBlock(defaultOutputDeviceID, &muteAddress, DispatchQueue.main, mBlock)
+            let targetIDs = resolveListenerTargetDeviceIDs(for: defaultOutputDeviceID)
+            for targetID in targetIDs {
+                addVolumeAndMuteListeners(to: targetID, volBlock: volBlock, muteBlock: mBlock)
+            }
+            listenedOutputDeviceIDs = targetIDs
         }
     }
 

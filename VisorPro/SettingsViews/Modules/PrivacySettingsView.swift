@@ -5,6 +5,7 @@ import CoreLocation
 struct PrivacySettingsView: View {
     @AppStorage("PremiumLicenseKey") private var savedLicenseKey = ""
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("micOverlayPosition") private var micOverlayPosition: String = "top"
     @AppStorage("micShowVisualizer") private var micShowVisualizer: Bool = false
     @AppStorage("micAllowExpansion") private var micAllowExpansion: Bool = true
@@ -65,7 +66,9 @@ struct PrivacySettingsView: View {
                                 HStack(spacing: 20) {
                                     MicOverlayView(isPreview: true, previewIsActive: true).applyTheme(mediaKeyManager.overlayTheme)
                                     
-                                    CameraOverlayView(isPreview: true, previewIsActive: true).applyTheme(mediaKeyManager.overlayTheme)
+                                    if overlaySizeMode != .big {
+                                        CameraOverlayView(isPreview: true, previewIsActive: true).applyTheme(mediaKeyManager.overlayTheme)
+                                    }
                                 }
                                 .scaleEffect(0.85)
                                 Spacer()

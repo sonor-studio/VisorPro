@@ -3,6 +3,7 @@ import SwiftUI
 struct DisplaySettingsView: View {
     @AppStorage("PremiumLicenseKey") private var savedLicenseKey = ""
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("displayOverlayPosition") private var displayOverlayPosition: String = "top"
     @AppStorage("overlayPositionMode") private var overlayPositionMode: String = "custom"
     @AppStorage("displayAllowExpansion") private var displayAllowExpansion: Bool = true
@@ -51,7 +52,9 @@ struct DisplaySettingsView: View {
                             
                                 HStack(spacing: 20) {
                                     DisplayOverlayView(isPreview: true, previewIsConnected: true).applyTheme(mediaKeyManager.overlayTheme)
-                                    DisplayOverlayView(isPreview: true, previewIsConnected: false).applyTheme(mediaKeyManager.overlayTheme)
+                                    if overlaySizeMode != .big {
+                                        DisplayOverlayView(isPreview: true, previewIsConnected: false).applyTheme(mediaKeyManager.overlayTheme)
+                                    }
                                 }
                                 .scaleEffect(0.85)
                             }

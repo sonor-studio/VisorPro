@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TrashSettingsView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @Environment(\.colorScheme) var colorScheme
     @AppStorage("overlayPositionMode") private var overlayPositionMode: String = "custom"
     @AppStorage("trashOverlayPosition") private var trashOverlayPosition: String = "bottom_right"
@@ -61,7 +62,9 @@ struct TrashSettingsView: View {
                             HStack(spacing: 20) {
                                 TrashOverlayView(isPreview: true).applyTheme(mediaKeyManager.overlayTheme)
                                 
-                                FileDeletedOverlayView(isPreview: true).applyTheme(mediaKeyManager.overlayTheme)
+                                if overlaySizeMode != .big {
+                                    FileDeletedOverlayView(isPreview: true).applyTheme(mediaKeyManager.overlayTheme)
+                                }
                             }
                             .scaleEffect(0.85)
                         }

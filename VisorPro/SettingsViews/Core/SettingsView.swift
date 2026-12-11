@@ -41,6 +41,15 @@ struct SettingsView: View {
     @State private var keyMonitor: Any? = nil
     @AppStorage("PremiumLicenseKey") private var savedLicenseKey = ""
     @AppStorage("hasCompletedWelcome") private var hasCompletedWelcome = false
+    @AppStorage("overlaySizeMode") private var storedSizeMode: String = ""
+    @AppStorage("enableMinimalMode") private var enableMinimalMode: Bool = false
+
+    private var resolvedSizeMode: OverlaySizeMode {
+        let raw: OverlaySizeMode = !storedSizeMode.isEmpty
+            ? (OverlaySizeMode(rawValue: storedSizeMode) ?? .normal)
+            : (enableMinimalMode ? .mini : .normal)
+        return OverlaySizeMode.effectiveMode(for: mediaKeyManager.effectiveOverlayStyle, mode: raw)
+    }
     @Environment(\.colorScheme) var colorScheme
     
     private var allVisibleItems: [SidebarItem] {
@@ -345,6 +354,7 @@ struct SettingsView: View {
                     AccessorySettingsView(deviceName: name)
                 }
             }
+            .environment(\.overlaySizeMode, resolvedSizeMode)
             .frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
             .scrollContentBackground(.hidden)
                     }

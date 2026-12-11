@@ -3,6 +3,7 @@ import SwiftUI
 struct FocusOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("focusAllowExpansion") private var focusAllowExpansion: Bool = true
     
     var isPreview: Bool = false
@@ -277,16 +278,18 @@ struct FocusOverlayView: View {
                                 .fixedSize(horizontal: true, vertical: false)
                                 MarqueeText(text: resolvedModeName, font: .system(size: 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
                             } else {
-                                Text(displayTitle)
+                                Text(overlaySizeMode == .big ? "\(displayTitle) • Notifications silenced" : displayTitle)
                                     .font(.system(size: 11, weight: .bold, design: .rounded))
                                     .foregroundColor(.secondary)
-                                MarqueeText(text: resolvedModeName, font: .system(size: 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
+                                    .lineLimit(1)
+                                MarqueeText(text: resolvedModeName, font: .system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
                             }
                         } else {
-                            Text(displayTitle)
+                            Text(overlaySizeMode == .big ? "\(displayTitle) • \(active ? "Notifications silenced" : "All notifications active")" : displayTitle)
                                 .font(.system(size: 11, weight: .bold, design: .rounded))
                                 .foregroundColor(.secondary)
-                            MarqueeText(text: resolvedModeName, font: .system(size: 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
+                                .lineLimit(1)
+                            MarqueeText(text: resolvedModeName, font: .system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
                         }
                     }
                     Spacer(minLength: 8)

@@ -3,6 +3,7 @@ import SwiftUI
 struct AirPodsGroupBatteryOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @State private var isExpanded: Bool = false
     
     var isPreview: Bool = false
@@ -61,7 +62,7 @@ struct AirPodsGroupBatteryOverlayView: View {
             UniversalOverlayView(
                 isPreview: isPreview,
                 isExpanded: .constant(false),
-                showProgressBar: isAutoHide,
+                showProgressBar: true,
                 progress: 1.0,
                 hasTimeoutProgress: isAutoHide,
                 timeoutDuration: MediaKeyManager.notificationDuration,
@@ -82,20 +83,20 @@ struct AirPodsGroupBatteryOverlayView: View {
                 systemSubtitle: (leftCharging || rightCharging || caseCharging) ? "Charging" : "Connected",
                 systemRightAirPodsTrio: airPodsTrio,
             baseContent: {
-                VStack(spacing: 8) {
+                VStack(spacing: overlaySizeMode == .big ? 10 : 8) {
                     Text(isPreview ? "AirPods" : overlayState.airpodsDeviceName)
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .font(.system(size: overlaySizeMode == .big ? 15 : 13, weight: .bold, design: .rounded))
                         .foregroundColor(.primary)
-                        .padding(.top, 26)
+                        .padding(.top, overlaySizeMode == .big ? 28 : 26)
                         
-                    HStack(spacing: 24) {
+                    HStack(spacing: overlaySizeMode == .big ? 34 : 24) {
                         Spacer()
                         batteryComponent(icon: "airpodpro.left", percentage: leftBattery, isCharging: leftCharging)
                         batteryComponent(icon: "airpodspro.chargingcase.wireless.fill", percentage: caseBattery, isCharging: caseCharging)
                         batteryComponent(icon: "airpodpro.right", percentage: rightBattery, isCharging: rightCharging)
                         Spacer()
                     }
-                    .padding(.bottom, 26)
+                    .padding(.bottom, overlaySizeMode == .big ? 28 : 26)
                 }
             },
             expandedContent: { EmptyView() }
@@ -107,24 +108,24 @@ struct AirPodsGroupBatteryOverlayView: View {
     private func batteryComponent(icon: String, percentage: Int, isCharging: Bool) -> some View {
         VStack(spacing: 6) {
             Image(systemName: icon)
-                .font(.system(size: 26))
+                .font(.system(size: overlaySizeMode == .big ? 30 : 26))
                 .foregroundColor(.primary)
-                .frame(height: 32)
+                .frame(height: overlaySizeMode == .big ? 36 : 32)
             
             HStack(spacing: 2) {
                 if isCharging {
                     Image(systemName: "bolt.fill")
-                        .font(.system(size: 11))
+                        .font(.system(size: overlaySizeMode == .big ? 12 : 11))
                         .foregroundColor(.secondary)
                 } else {
                     Image(systemName: batteryIcon(for: percentage))
-                        .font(.system(size: 11))
+                        .font(.system(size: overlaySizeMode == .big ? 12 : 11))
                         .foregroundColor(.secondary)
                 }
             }
             
             Text("\(percentage)%")
-                .font(.system(size: 11, weight: .bold))
+                .font(.system(size: overlaySizeMode == .big ? 12 : 11, weight: .bold))
                 .foregroundColor(.primary)
         }
     }

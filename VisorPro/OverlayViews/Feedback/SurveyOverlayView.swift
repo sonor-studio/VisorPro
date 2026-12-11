@@ -56,6 +56,7 @@ struct SurveyOverlayView: View {
                 fillCenter: false,
                 customWidth: 260,
                 customHeight: targetHeight,
+                supportsBigMode: false,
                 customCornerRadius: cornerRadius,
                 allowBaseHitTesting: true,
                 onSimpleTap: nil,

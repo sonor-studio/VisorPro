@@ -346,3 +346,29 @@ struct AppearanceDismissPopover: View {
         .frame(width: 280)
     }
 }
+
+struct AppearanceHighContrastPopover: View {
+    @AppStorage("highContrastLevel") private var highContrastLevel: Double = 0.0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("High Contrast")
+                    .font(.system(size: 13, weight: .medium))
+                Spacer()
+                Text(highContrastLevel <= 0.001 ? "Off" : "\(Int(round(highContrastLevel * 100)))%")
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .foregroundColor(.secondary)
+            }
+
+            Slider(value: $highContrastLevel, in: 0.0...1.0, step: 0.05)
+                .frame(width: 220)
+
+            Text("Darkens the overlay background for better visibility on bright screens.")
+                .font(.system(size: 10))
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(width: 230)
+    }
+}

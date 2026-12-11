@@ -5,6 +5,7 @@ struct CpuTemperatureOverlayView: View {
     
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("cpuAllowExpansion") private var cpuAllowExpansion: Bool = true
     @ObservedObject var metrics = SystemMetricsRelay.shared
     var isPreview: Bool = false
@@ -51,9 +52,9 @@ struct CpuTemperatureOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 12) {
                     Image(systemName: "thermometer")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 21 : 18, weight: .medium))
                         .foregroundColor(.primary)
-                        .frame(width: 26, height: 24)
+                        .frame(width: overlaySizeMode == .big ? 30 : 26, height: 24)
                         .padding(.leading, 23)
                     
                     VStack(alignment: .leading, spacing: 2) {
@@ -62,12 +63,34 @@ struct CpuTemperatureOverlayView: View {
                             .foregroundColor(.secondary)
                         
                         Text(tempString)
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .font(.system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded))
                             .foregroundColor(.primary)
                     }
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 8)
+
+                    if overlaySizeMode == .big {
+                        let topProcess: (String, Double)? = isPreview
+                            ? ("Final Cut Pro", 45.2)
+                            : metrics.cpuTopProcesses.first.map { ($0.0, $0.1) }
+                        if let top = topProcess {
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text("Top Process (\(String(format: "%.0f%%", top.1)))")
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundColor(.secondary)
+                                    .lineLimit(1)
+                                MarqueeText(
+                                    text: top.0,
+                                    font: .system(size: 12, weight: .semibold, design: .rounded),
+                                    foregroundColor: .primary,
+                                    alignment: .trailing
+                                )
+                                .frame(height: 15)
+                            }
+                            .frame(maxWidth: 145, alignment: .trailing)
+                        }
+                    }
                 }
-                .padding(.trailing, 16)
+                .padding(.trailing, overlaySizeMode == .big ? 23 : 16)
             },
             expandedContent: {
                 let getIcon = { (name: String) -> NSImage? in

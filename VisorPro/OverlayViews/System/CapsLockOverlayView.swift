@@ -3,6 +3,7 @@ import SwiftUI
 struct CapsLockOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("capsLockAllowInteractivity") private var capsLockAllowInteractivity: Bool = true
     var isPreview: Bool = false
     var previewIsOn: Bool = true
@@ -59,16 +60,17 @@ struct CapsLockOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 14) {
                     Image(systemName: actualIsOn ? "capslock.fill" : "capslock")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 21 : 18, weight: .medium))
                         .foregroundColor(actualIsOn ? .primary : .secondary)
-                        .frame(width: 26, height: 24)
+                        .frame(width: overlaySizeMode == .big ? 30 : 26, height: 24)
                     
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Keyboard")
+                        Text(overlaySizeMode == .big ? (actualIsOn ? "Keyboard • Uppercase" : "Keyboard • Standard") : "Keyboard")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                             .foregroundColor(.secondary)
+                            .lineLimit(1)
                             
-                        MarqueeText(text: actionTitle, font: .system(size: 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
+                        MarqueeText(text: actionTitle, font: .system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
                     }
                     Spacer(minLength: 8)
                 }

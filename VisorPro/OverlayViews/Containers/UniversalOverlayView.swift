@@ -25,6 +25,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
 
     var customWidth: CGFloat = 260
     var customHeight: CGFloat = 56
+    var supportsBigMode: Bool = true
     var customCornerRadius: CGFloat? = nil
     var forceGlow: Bool = false
     var customGlowOpacity: Double? = nil
@@ -75,6 +76,8 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
     @AppStorage("closeButtonOnRight") private var closeButtonOnRight = false
     @AppStorage("enableBouncyExpansion") private var enableBouncyExpansion = true
     @AppStorage("enableMinimalMode") private var enableMinimalMode = false
+    @AppStorage("overlaySizeMode") private var storedSizeMode: String = ""
+    @AppStorage("highContrastLevel") private var highContrastLevel: Double = 0.0
 
     private var isGloballyHovered: Bool {
         guard let keepAliveId = keepAliveId else { return isHovering }
@@ -86,9 +89,36 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
         return hasTimeoutProgress || (showProgressBar && customProgressMask == nil && progress >= 1.0)
     }
 
+    private var resolvedSizeMode: OverlaySizeMode {
+        if let forced = forcedMinimal ?? overlayForcedMinimal {
+            if forced { return .mini }
+            let raw = !storedSizeMode.isEmpty ? (OverlaySizeMode(rawValue: storedSizeMode) ?? .normal) : (enableMinimalMode ? .mini : .normal)
+            return raw == .mini ? .normal : raw
+        }
+        if !storedSizeMode.isEmpty, let mode = OverlaySizeMode(rawValue: storedSizeMode) {
+            return mode
+        }
+        return enableMinimalMode ? .mini : .normal
+    }
+
+    private var isMinimalAllowed: Bool {
+        resolvedSizeMode == .mini
+    }
+
+    private var isBigMode: Bool {
+        supportsBigMode && resolvedSizeMode == .big
+    }
+
+    private var effectiveCustomWidth: CGFloat {
+        isBigMode ? customWidth + OverlaySizeMode.bigWidthBonus : customWidth
+    }
+
+    private var effectiveCustomHeight: CGFloat {
+        isBigMode ? customHeight + OverlaySizeMode.bigHeightBonus : customHeight
+    }
+
     private var isEffectivelyMinimal: Bool {
-        let minimalAllowed = forcedMinimal ?? overlayForcedMinimal ?? enableMinimalMode
-        return minimalAllowed && !isMinimalExpandedByClick && !isHovering && !isExpanded
+        return isMinimalAllowed && !isMinimalExpandedByClick && !isHovering && !isExpanded
     }
 
     private func resolvedDefaultTitle() -> String? {
@@ -191,7 +221,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
             )
             .id("system_overlay")
         } else if activeStyle == "capsule" {
-            let isLarge = (customHeight > 60 || customWidth > 260)
+            let isLarge = (effectiveCustomHeight > 60 || effectiveCustomWidth > 260)
 
             UniversalCapsuleOverlayView(
                 isExpanded: $isExpanded,
@@ -206,8 +236,8 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
                 isMuted: isMuted,
                 forceGlow: forceGlow,
                 customGlowOpacity: customGlowOpacity,
-                customWidth: customWidth,
-                customHeight: customHeight,
+                customWidth: effectiveCustomWidth,
+                customHeight: effectiveCustomHeight,
                 customCornerRadius: customCornerRadius,
                 supportDragGesture: supportDragGesture,
                 onDrag: onDrag,
@@ -224,6 +254,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
                 minimalIcon: minimalIcon,
                 baseContent: {
                     baseContent()
+                        .environment(\.overlaySizeMode, isBigMode ? .big : .normal)
                 },
                 expandedContent: {
                     expandedContent()
@@ -296,8 +327,8 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
     @ViewBuilder
     private var defaultCapsuleBody: some View {
         let isMinimal = isEffectivelyMinimal
-        let targetWidth: CGFloat = isMinimal ? 140 : customWidth
-        let targetHeight: CGFloat = isMinimal ? 38 : customHeight
+        let targetWidth: CGFloat = isMinimal ? 140 : effectiveCustomWidth
+        let targetHeight: CGFloat = isMinimal ? 38 : effectiveCustomHeight
         let width: CGFloat = targetWidth
         let baseHeight: CGFloat = targetHeight
         let outerRadius: CGFloat = isMinimal
@@ -318,10 +349,27 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
         let cutoutSize: CGFloat = 12
         let trackWidth: CGFloat = width - (trackPadding * 2)
         let effectiveBarColor: Color = isMuted ? Color.offStateGray.opacity(0.95) : barColor.opacity(0.95)
+        let hc = min(1.0, max(0.0, highContrastLevel))
+        let contrastAmount = hc * (colorScheme == .dark ? 1.0 : 0.5)
+        let innerSurfaceLevel = (colorScheme == .dark ? 0.16 : 0.94)
+            - (colorScheme == .dark ? 0.12 : 0.35) * contrastAmount
+        let surfaceLevelDifference: Double = 0.04
+        let outerSurfaceLevel = innerSurfaceLevel - surfaceLevelDifference
+        let innerTintColor: Color = colorScheme == .dark
+            ? Color.white.opacity(0.08)
+            : Color.white.opacity(0.25)
+        let outerBackgroundColor = Color(
+            white: outerSurfaceLevel,
+            opacity: 0.98 + (0.01 * hc)
+        )
+        let innerBorderColor: Color = Color.glassBorder
+        let outerBorderColor: Color = colorScheme == .dark ? Color.white.opacity(0.05) : Color.white.opacity(0.9)
+        let outerShadowOpacity: Double = 0.2
+        let outerShadowRadius: CGFloat = 8
 
         VStack(spacing: 0) {
             ZStack(alignment: .center) {
-                if (forcedMinimal ?? overlayForcedMinimal ?? enableMinimalMode) {
+                if isMinimalAllowed {
                     // Minimal content (Icon + Key text)
                     HStack(spacing: 7) {
                         if let icon = minimalIcon, !icon.isEmpty {
@@ -343,7 +391,8 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
 
                     // Full base content
                     baseContent()
-                        .frame(width: customWidth, height: customHeight, alignment: .center)
+                        .environment(\.overlaySizeMode, isBigMode ? .big : .normal)
+                        .frame(width: effectiveCustomWidth, height: effectiveCustomHeight, alignment: .center)
                         .allowsHitTesting(allowBaseHitTesting && !isMinimal)
                         .animation(nil, value: isExpanded)
                         .modifier(ConditionalDrawingGroup(enabled: !allowBaseHitTesting && !isMinimal))
@@ -352,6 +401,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
                         .scaleEffect(isMinimal ? 0.92 : 1.0)
                 } else {
                     baseContent()
+                        .environment(\.overlaySizeMode, isBigMode ? .big : .normal)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                         .allowsHitTesting(allowBaseHitTesting)
                         .animation(nil, value: isExpanded)
@@ -416,7 +466,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
                         guard now - lastTapTime > 0.25 else { return }
                         lastTapTime = now
 
-                        if enableMinimalMode && isExpandable && !isMinimalExpandedByClick {
+                        if isMinimalAllowed && isExpandable && !isMinimalExpandedByClick {
                             let anim: Animation = enableBouncyExpansion ? .spring(response: 0.4, dampingFraction: 0.6) : .easeInOut(duration: 0.25)
                             withAnimation(anim) {
                                 isMinimalExpandedByClick = true
@@ -471,7 +521,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
                         if fixedExpandedHeight == nil && height > 0 && abs(height - expandedHeight) > 2.0 {
                             expandedHeight = height
                             if isExpanded && !isPreview, let id = keepAliveId {
-                                let baseH = isEffectivelyMinimal ? 38 : customHeight
+                                let baseH = isEffectivelyMinimal ? 38 : effectiveCustomHeight
                                 let totalPillHeight = baseH + height
                                 VisorProWindowManager.shared.setOverlayExpandedHeight(overlayId: id, pillHeight: totalPillHeight)
                             }
@@ -530,7 +580,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
                 }
                 ZStack {
                     BendedCornerShape(radius: innerRadius - innerPadding, bendAmount: bendProgress, absoluteCutoutCenter: cutoutCenterForShape, cutoutRadius: cutoutSize + trackPadding + innerPadding, frameOffset: CGPoint(x: trackPadding + innerPadding, y: trackPadding + innerPadding), isRightSide: closeButtonOnRight)
-                        .fill(colorScheme == .dark ? Color(white: 0.16, opacity: 0.98) : Color(white: 0.94, opacity: 0.98))
+                        .fill(Color(white: innerSurfaceLevel, opacity: 0.98))
 
                     // FAKE BLUR / INNER GLOW (High Performance)
                     if showProgressBar && shouldShowGlow {
@@ -576,27 +626,22 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
                             .opacity(customGlowOpacity ?? ((colorScheme == .dark ? 0.09 : 0.20) * mediaKeyManager.glowIntensity))
                     }
 
-                    if colorScheme == .dark {
-                        BendedCornerShape(radius: innerRadius - innerPadding, bendAmount: bendProgress, absoluteCutoutCenter: cutoutCenterForShape, cutoutRadius: cutoutSize + trackPadding + innerPadding, frameOffset: CGPoint(x: trackPadding + innerPadding, y: trackPadding + innerPadding), isRightSide: closeButtonOnRight)
-                            .fill(Color.white.opacity(0.08))
-                    } else {
-                        BendedCornerShape(radius: innerRadius - innerPadding, bendAmount: bendProgress, absoluteCutoutCenter: cutoutCenterForShape, cutoutRadius: cutoutSize + trackPadding + innerPadding, frameOffset: CGPoint(x: trackPadding + innerPadding, y: trackPadding + innerPadding), isRightSide: closeButtonOnRight)
-                            .fill(Color.white.opacity(0.25))
-                    }
+                    BendedCornerShape(radius: innerRadius - innerPadding, bendAmount: bendProgress, absoluteCutoutCenter: cutoutCenterForShape, cutoutRadius: cutoutSize + trackPadding + innerPadding, frameOffset: CGPoint(x: trackPadding + innerPadding, y: trackPadding + innerPadding), isRightSide: closeButtonOnRight)
+                        .fill(innerTintColor)
 
                     BendedCornerShape(radius: innerRadius - innerPadding, bendAmount: bendProgress, absoluteCutoutCenter: cutoutCenterForShape, cutoutRadius: cutoutSize + trackPadding + innerPadding, frameOffset: CGPoint(x: trackPadding + innerPadding, y: trackPadding + innerPadding), isRightSide: closeButtonOnRight)
-                        .strokeBorder(Color.glassBorder, style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
+                        .strokeBorder(innerBorderColor, style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
                 }
                 .padding(trackPadding + innerPadding)
             }
         )
         .contentShape(RoundedRectangle(cornerRadius: outerRadius))
         .background(
-            (colorScheme == .dark ? Color(white: 0.12, opacity: 0.98) : Color(white: 0.90, opacity: 0.98))
+            outerBackgroundColor
                 .clipShape(BendedCornerShape(radius: outerRadius, bendAmount: bendProgress, absoluteCutoutCenter: cutoutCenterForShape, cutoutRadius: cutoutSize, frameOffset: .zero, isRightSide: closeButtonOnRight))
                 .overlay(
                     BendedCornerShape(radius: outerRadius, bendAmount: bendProgress, absoluteCutoutCenter: cutoutCenterForShape, cutoutRadius: cutoutSize, frameOffset: .zero, isRightSide: closeButtonOnRight)
-                        .strokeBorder(colorScheme == .dark ? Color.white.opacity(0.05) : Color.white.opacity(0.9), style: StrokeStyle(lineWidth: colorScheme == .dark ? 1 : 1.5, lineCap: .round, lineJoin: .round))
+                        .strokeBorder(outerBorderColor, style: StrokeStyle(lineWidth: colorScheme == .dark ? 1 : 1.5, lineCap: .round, lineJoin: .round))
                 )
         )
         .background(
@@ -604,7 +649,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
                 BendedCornerShape(radius: max(0, outerRadius - 1), bendAmount: bendProgress, absoluteCutoutCenter: cutoutCenterForShape, cutoutRadius: cutoutSize + 1, frameOffset: CGPoint(x: 1, y: 1), isRightSide: closeButtonOnRight)
                     .fill(Color.black)
                     .padding(1)
-                    .shadow(color: Color.black.opacity(0.2), radius: 8, x: 0, y: 4)
+                    .shadow(color: Color.black.opacity(outerShadowOpacity), radius: outerShadowRadius, x: 0, y: 4)
 
                 BendedCornerShape(radius: outerRadius, bendAmount: bendProgress, absoluteCutoutCenter: cutoutCenterForShape, cutoutRadius: cutoutSize, frameOffset: .zero, isRightSide: closeButtonOnRight)
                     .fill(Color.black)
@@ -695,13 +740,13 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
             expandedKeepAliveTimer = nil
             isMinimalExpandedByClick = false
             if !isPreview, let id = keepAliveId {
-                let baseH = isEffectivelyMinimal ? 38 : customHeight
+                let baseH = isEffectivelyMinimal ? 38 : effectiveCustomHeight
                 VisorProWindowManager.shared.setOverlayExpandedHeight(overlayId: id, pillHeight: baseH, animated: false)
             }
         }
         .onChange(of: isExpanded) { _, expanded in
             updateBendProgress()
-            let baseH = isEffectivelyMinimal ? 38 : customHeight
+            let baseH = isEffectivelyMinimal ? 38 : effectiveCustomHeight
             let expandedH = expanded ? (fixedExpandedHeight ?? expandedHeight) : 0
             let totalPillHeight = baseH + expandedH
             if !isPreview, let id = keepAliveId {
@@ -731,7 +776,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
         }
         .onChange(of: fixedExpandedHeight) { _, newH in
             if isExpanded, let newH = newH, !isPreview, let id = keepAliveId {
-                let baseH = isEffectivelyMinimal ? 38 : customHeight
+                let baseH = isEffectivelyMinimal ? 38 : effectiveCustomHeight
                 let total = baseH + newH
                 VisorProWindowManager.shared.setOverlayExpandedHeight(overlayId: id, pillHeight: total)
             }
@@ -779,6 +824,7 @@ struct UniversalOverlayView<BaseContent: View, ExpandedContent: View>: View {
             }
         }
         .frame(width: width, alignment: isPreview ? .center : (expandUpwards ? .bottom : .top))
+        .animation(nil, value: highContrastLevel)
     }
 
     private var shouldShowGlow: Bool {

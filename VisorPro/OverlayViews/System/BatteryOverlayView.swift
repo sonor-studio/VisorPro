@@ -3,6 +3,7 @@ import SwiftUI
 struct BatteryOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("batteryFillCenter") private var batteryFillCenter: Bool = false
     @AppStorage("batteryAllowExpansion") private var batteryAllowExpansion: Bool = true
     @State private var animatedBatteryProgress: CGFloat = 0.0
@@ -125,9 +126,9 @@ struct BatteryOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 14) {
                     Image(systemName: iconName)
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 21 : 18, weight: .medium))
                         .foregroundColor(.primary)
-                        .frame(width: 26, height: 24)
+                        .frame(width: overlaySizeMode == .big ? 30 : 26, height: 24)
                     
                     VStack(alignment: .leading, spacing: 2) {
                         if isFullyCharged {
@@ -135,7 +136,7 @@ struct BatteryOverlayView: View {
                                 .font(.system(size: 11, weight: .bold, design: .rounded))
                                 .foregroundColor(.secondary)
                             if hasFinishedChargeAnimation {
-                                MarqueeText(text: actualPercentage == 100 ? "You can unplug now" : "Charge limit \(overlayState.chargeLimit)%", font: .system(size: 13, weight: .bold, design: .rounded), foregroundColor: .primary)
+                                MarqueeText(text: actualPercentage == 100 ? "You can unplug now" : "Charge limit \(overlayState.chargeLimit)%", font: .system(size: overlaySizeMode == .big ? 14 : 13, weight: .bold, design: .rounded), foregroundColor: .primary)
                             } else {
                                 AnimatablePercentageText(progress: animatedBatteryProgress, isTopTitle: false, color: .primary, isPluggedIn: true)
                             }
@@ -148,6 +149,19 @@ struct BatteryOverlayView: View {
                         }
                     }
                     Spacer(minLength: 8)
+
+                    if overlaySizeMode == .big {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text((effectiveWarningMode || !actualIsPluggedIn) ? overlayState.batteryCondition : overlayState.batteryPowerDraw)
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundColor(.primary)
+                                .lineLimit(1)
+                            Text("\(overlayState.batteryHealthPercentage)% Health")
+                                .font(.system(size: 11, weight: .medium, design: .rounded))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
                 }
                 .padding(.leading, 23)
                 .padding(.trailing, 23)

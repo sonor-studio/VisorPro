@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AccessorySettingsView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     let deviceName: String
 
     // We use a local state to bind to, and sync it with MediaKeyManager
@@ -54,8 +55,10 @@ struct AccessorySettingsView: View {
                                 BluetoothOverlayView(isPreview: true, previewIsAccessory: true, previewIsConnected: true, previewDeviceName: deviceName)
                                     .applyTheme(mediaKeyManager.overlayTheme)
 
-                                BluetoothOverlayView(isPreview: true, previewIsAccessory: true, previewIsConnected: false, previewDeviceName: deviceName)
-                                    .applyTheme(mediaKeyManager.overlayTheme)
+                                if overlaySizeMode != .big {
+                                    BluetoothOverlayView(isPreview: true, previewIsAccessory: true, previewIsConnected: false, previewDeviceName: deviceName)
+                                        .applyTheme(mediaKeyManager.overlayTheme)
+                                }
                             }
                             .scaleEffect(0.85)
                         }

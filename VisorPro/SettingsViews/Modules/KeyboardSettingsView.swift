@@ -2,6 +2,7 @@ import SwiftUI
 
 struct KeyboardSettingsView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
         @AppStorage("overlayPositionMode") private var overlayPositionMode: String = "custom"
     @AppStorage("capsLockOverlayPosition") private var capsLockOverlayPosition: String = "top"
     @AppStorage("languageOverlayPosition") private var languageOverlayPosition: String = "top"
@@ -49,7 +50,9 @@ struct KeyboardSettingsView: View {
                             HStack(spacing: 20) {
                                 CapsLockOverlayView(isPreview: true, previewIsOn: true).applyTheme(mediaKeyManager.overlayTheme)
                             
-                                LanguageOverlayView(isPreview: true, previewLanguage: "English (US)").applyTheme(mediaKeyManager.overlayTheme)
+                                if overlaySizeMode != .big {
+                                    LanguageOverlayView(isPreview: true, previewLanguage: "English (US)").applyTheme(mediaKeyManager.overlayTheme)
+                                }
                             }
                             .scaleEffect(0.85)
                         }

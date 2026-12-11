@@ -57,6 +57,15 @@ struct UniversalCapsuleOverlayView<BaseContent: View, ExpandedContent: View>: Vi
     @AppStorage("closeButtonOnRight") private var closeButtonOnRight = false
     @AppStorage("enableBouncyExpansion") private var enableBouncyExpansion = true
     @AppStorage("enableMinimalMode") private var enableMinimalMode = false
+    @AppStorage("overlaySizeMode") private var storedSizeMode: String = ""
+
+    private var isMinimalAllowed: Bool {
+        if let forced = overlayForcedMinimal { return forced }
+        if !storedSizeMode.isEmpty, let mode = OverlaySizeMode(rawValue: storedSizeMode) {
+            return mode == .mini
+        }
+        return enableMinimalMode
+    }
 
     private var isGloballyHovered: Bool {
         guard let keepAliveId = keepAliveId else { return isHovering }
@@ -64,8 +73,7 @@ struct UniversalCapsuleOverlayView<BaseContent: View, ExpandedContent: View>: Vi
     }
 
     private var isEffectivelyMinimal: Bool {
-        let minimalAllowed = overlayForcedMinimal ?? enableMinimalMode
-        return minimalAllowed && !isMinimalExpandedByClick && !isHovering && !isExpanded
+        return isMinimalAllowed && !isMinimalExpandedByClick && !isHovering && !isExpanded
     }
 
     private var effectiveIsDark: Bool {
@@ -161,7 +169,7 @@ struct UniversalCapsuleOverlayView<BaseContent: View, ExpandedContent: View>: Vi
         VStack(spacing: 0) {
             // MARK: Top Section (Base Content + Interactive Tap/Drag Zones)
             ZStack(alignment: .center) {
-                if (overlayForcedMinimal ?? enableMinimalMode) {
+                if isMinimalAllowed {
                     // Minimal mode content
                     HStack(spacing: 7) {
                         if let icon = minimalIcon, !icon.isEmpty {
@@ -251,7 +259,7 @@ struct UniversalCapsuleOverlayView<BaseContent: View, ExpandedContent: View>: Vi
                         guard now - lastTapTime > 0.25 else { return }
                         lastTapTime = now
 
-                        if enableMinimalMode && isExpandable && !isMinimalExpandedByClick {
+                        if isMinimalAllowed && isExpandable && !isMinimalExpandedByClick {
                             let anim: Animation = enableBouncyExpansion ? .spring(response: 0.4, dampingFraction: 0.6) : .easeInOut(duration: 0.25)
                             withAnimation(anim) {
                                 isMinimalExpandedByClick = true

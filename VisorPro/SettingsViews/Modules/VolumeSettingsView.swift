@@ -10,6 +10,7 @@ struct VolumeSettingsView: View {
     @AppStorage("volumeStep") private var volumeStep: Double = 6.0
     @AppStorage("volumeModifierKey") private var volumeModifierKey: String = "option"
     @AppStorage("volumeModifierStep") private var volumeModifierStep: Double = 20.0
+    @AppStorage("showVirtualAudioDevices") private var showVirtualAudioDevices: Bool = false
     
     var body: some View {
         ScrollView {
@@ -158,6 +159,12 @@ struct VolumeSettingsView: View {
                                     }
                                 }
                             }
+
+                            Divider().padding(.leading, 40)
+
+                            CustomSettingsRow(icon: "rectangle.stack.fill", iconColor: .blue, title: "Show Virtual & Aggregate Devices", subtitle: "Include virtual, aggregate, and multi-output audio devices in device lists") {
+                                Toggle("", isOn: $showVirtualAudioDevices).labelsHidden()
+                            }
                         }
                         .toggleStyle(.switch)
                         .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
@@ -202,6 +209,9 @@ struct VolumeSettingsView: View {
             if volumeModifierKey.lowercased() == newMod.lowercased() {
                 volumeModifierKey = "none"
             }
+        }
+        .onChange(of: showVirtualAudioDevices) { _, _ in
+            MediaKeyManager.shared.audioDevicesChanged = UUID()
         }
     }
 }

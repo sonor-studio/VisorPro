@@ -364,7 +364,7 @@ class VisorProWindowManager: ObservableObject {
                 }
                 return "headphones"
             case .wifi:
-                return "wifi"
+                return OverlayStateRelay.shared.wiFiIsHotspot ? "personalhotspot" : "wifi"
             case .focus:
                 return "moon.fill"
             case .airpodsMode, .airpodsGroupBattery, .accessoryBattery, .smartRouting:
@@ -408,8 +408,7 @@ class VisorProWindowManager: ObservableObject {
                     let currentStyle = MediaKeyManager.shared.overlayStyle
                     let effectiveStyle = MediaKeyManager.shared.effectiveOverlayStyle
                     let animType = UserDefaults.standard.string(forKey: "overlayAnimationType") ?? "fluid_bounce"
-                    let enableMinimal = UserDefaults.standard.bool(forKey: "enableMinimalMode")
-                    let sizeMode = (currentStyle == "default" || currentStyle == "capsule") ? (enableMinimal ? "mini" : "full") : "not_applicable"
+                    let sizeMode = (effectiveStyle == "default" || effectiveStyle == "capsule") ? OverlaySizeMode.current.rawValue : "not_applicable"
 
                     var params: [String: String] = [
                         "overlay_type": cleanCategoryName,
@@ -658,18 +657,19 @@ class VisorProWindowManager: ObservableObject {
                         }
                         return 200.0
                     } else {
+                        let bigBonus: CGFloat = (OverlaySizeMode.effectiveMode(for: currentStyle) == .big && overlay.type != .survey) ? OverlaySizeMode.bigHeightBonus : 0
                         if overlay.type == .battery {
                             let manager = MediaKeyManager.shared
                             let isFullyCharged = manager.currentBatteryPercentage == 100 || manager.isEffectivelyFullyCharged
-                            return isFullyCharged ? 56.0 : 72.0
+                            return (isFullyCharged ? 56.0 : 72.0) + bigBonus
                         } else if overlay.type == .airpodsGroupBattery {
-                            return 134.0
+                            return 134.0 + bigBonus
                         } else if overlay.type == .media {
-                            return 72.0
+                            return 72.0 + bigBonus
                         } else if overlay.type == .survey {
                             return 180.0
                         } else {
-                            return 56.0
+                            return 56.0 + bigBonus
                         }
                     }
                 }()
@@ -888,21 +888,22 @@ class VisorProWindowManager: ObservableObject {
                 h = 200
             }
         } else {
+            let bigBonus: CGFloat = (OverlaySizeMode.effectiveMode(for: style) == .big && overlay.type != .survey) ? OverlaySizeMode.bigHeightBonus : 0
             if overlay.type == .battery {
                 let manager = MediaKeyManager.shared
                 let isFullyCharged = manager.currentBatteryPercentage == 100 || manager.isEffectivelyFullyCharged
-                h = isFullyCharged ? 56 : 72
+                h = (isFullyCharged ? 56 : 72) + bigBonus
             } else if overlay.type == .airpodsGroupBattery {
-                h = 134
+                h = 134 + bigBonus
             } else if overlay.type == .media {
-                h = 72
+                h = 72 + bigBonus
             } else if overlay.type == .survey {
                 let relay = OverlayStateRelay.shared
                 let questionId = relay.activeSurveyQuestionId
                 let question = SurveyLibrary.shared.questions.first(where: { $0.id == questionId }) ?? SurveyLibrary.shared.questions.first
                 h = question?.height ?? 180
             } else {
-                h = 56
+                h = 56 + bigBonus
             }
         }
 

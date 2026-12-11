@@ -4,6 +4,7 @@ import IOBluetooth
 struct BluetoothOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("bluetoothAllowExpansion") private var bluetoothAllowExpansion: Bool = true
     @AppStorage("enableBouncyExpansion") private var enableBouncyExpansion: Bool = true
     @State private var isHovering = false
@@ -312,9 +313,9 @@ struct BluetoothOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 12) {
                     Image(systemName: iconName)
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 21 : 18, weight: .medium))
                         .foregroundColor(actualIsConnected ? .primary : .secondary)
-                        .frame(width: 26, height: 24)
+                        .frame(width: overlaySizeMode == .big ? 30 : 26, height: 24)
                     
                     VStack(alignment: .leading, spacing: 2) {
                         Text(actionTitle)
@@ -323,20 +324,44 @@ struct BluetoothOverlayView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                         
-                        MarqueeText(text: actualDeviceName.isEmpty ? "Unknown Device" : actualDeviceName, font: .system(size: 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
+                        MarqueeText(text: actualDeviceName.isEmpty ? "Unknown Device" : actualDeviceName, font: .system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.trailing, 8)
                     
                     if isAccessoryType && actualIsConnected, let bat = averageBattery {
                         Text("\(bat)%")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .font(.system(size: overlaySizeMode == .big ? 15 : 14, weight: .bold, design: .rounded))
                             .foregroundColor(.primary)
                             .fixedSize(horizontal: true, vertical: false)
+                    } else if overlaySizeMode == .big && actualIsConnected && !effectiveDeviceBatteries.isEmpty {
+                        let sorted = effectiveDeviceBatteries.sorted { sortWeight(for: $0.key) < sortWeight(for: $1.key) }
+                        if sorted.count == 1 {
+                            let bat = sorted[0].value
+                            HStack(spacing: 4) {
+                                Image(systemName: bat >= 85 ? "battery.100" : (bat >= 60 ? "battery.75" : (bat >= 35 ? "battery.50" : "battery.25")))
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundColor(bat <= 20 ? .red : .secondary)
+                                Text("\(bat)%")
+                                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                                    .foregroundColor(.primary)
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                        } else if let avg = averageBattery {
+                            VStack(alignment: .trailing, spacing: 1) {
+                                Text("Battery")
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundColor(.secondary)
+                                Text("\(avg)%")
+                                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                                    .foregroundColor(.primary)
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                        }
                     }
                 }
                 .padding(.leading, 23)
-                .padding(.trailing, isAccessoryType ? 23 : 12)
+                .padding(.trailing, (isAccessoryType || (overlaySizeMode == .big && actualIsConnected && !effectiveDeviceBatteries.isEmpty)) ? 23 : 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             },
             expandedContent: {

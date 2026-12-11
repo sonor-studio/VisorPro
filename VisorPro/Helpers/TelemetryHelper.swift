@@ -65,8 +65,8 @@ final class TelemetryHelper {
         let overlayStyle = defaults.string(forKey: "overlayStyle") ?? "default"
         let effectiveOverlayStyle = OverlayStyle.effectiveStyle(for: overlayStyle)
         let overlayAnimationType = defaults.string(forKey: "overlayAnimationType") ?? "fluid_bounce"
-        let enableMinimalMode = defaults.bool(forKey: "enableMinimalMode")
-        let overlaySizeMode = (overlayStyle == "default" || overlayStyle == "capsule") ? (enableMinimalMode ? "mini" : "full") : "not_applicable"
+        let sizeMode = OverlaySizeMode.current
+        let overlaySizeMode = (effectiveOverlayStyle == "default" || effectiveOverlayStyle == "capsule") ? sizeMode.rawValue : "not_applicable"
         
         // Additional Design Studio preferences
         let bouncyExpansion = defaults.object(forKey: "enableBouncyExpansion") as? Bool ?? true ? "true" : "false"

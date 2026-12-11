@@ -3,6 +3,7 @@ import SwiftUI
 struct SystemSettingsView: View {
     @AppStorage("PremiumLicenseKey") private var savedLicenseKey = ""
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("showSystemModule") private var showSystemModule = true
     @AppStorage("overlayPositionMode") private var overlayPositionMode: String = "custom"
     @AppStorage("ramOverlayPosition") private var ramOverlayPosition: String = "top"
@@ -67,8 +68,10 @@ struct SystemSettingsView: View {
                                 HStack(spacing: 20) {
                                     CpuTemperatureOverlayView(isPreview: true).applyTheme(mediaKeyManager.overlayTheme)
                                         .id("\(mediaKeyManager.colorOnHighCpuTemp)_\(mediaKeyManager.overlayColorMode)")
-                                    RamOverlayView(isPreview: true).applyTheme(mediaKeyManager.overlayTheme)
-                                        .id("\(mediaKeyManager.colorOnHighRam)_\(mediaKeyManager.overlayColorMode)")
+                                    if overlaySizeMode != .big {
+                                        RamOverlayView(isPreview: true).applyTheme(mediaKeyManager.overlayTheme)
+                                            .id("\(mediaKeyManager.colorOnHighRam)_\(mediaKeyManager.overlayColorMode)")
+                                    }
                                 }
                                 .scaleEffect(0.85)
                             }

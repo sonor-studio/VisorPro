@@ -3,6 +3,7 @@ import SwiftUI
 struct DisplayOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @State private var isHovering: Bool = false
     @State private var isExpanded: Bool = false
     @AppStorage("displayAllowExpansion") private var displayAllowExpansion: Bool = true
@@ -103,17 +104,18 @@ struct DisplayOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 0) {
                     Image(systemName: iconName)
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 21 : 18, weight: .medium))
                         .foregroundColor(isConnected ? .primary : .secondary)
-                        .frame(width: 26, height: 24)
+                        .frame(width: overlaySizeMode == .big ? 30 : 26, height: 24)
                         .padding(.leading, 23)
                     
                     VStack(alignment: .leading, spacing: 2) {
                         Text(isConnected ? typeText : "Disconnected")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                             .foregroundColor(.secondary)
+                            .lineLimit(1)
                         
-                        MarqueeText(text: deviceName, font: .system(size: 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
+                        MarqueeText(text: deviceName, font: .system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 14)

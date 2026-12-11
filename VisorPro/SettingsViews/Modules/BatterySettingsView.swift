@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BatterySettingsView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @Environment(\.openWindow) private var openWindow
     @AppStorage("batteryOverlayPosition") private var batteryOverlayPosition: String = "top"
     @AppStorage("overlayPositionMode") private var overlayPositionMode: String = "custom"
@@ -54,8 +55,10 @@ struct BatterySettingsView: View {
                                 BatteryOverlayView(isWarningMode: false, isPreview: true, previewType: "plugged")
                                     .applyTheme(mediaKeyManager.overlayTheme)
                                 
-                                BatteryOverlayView(isWarningMode: true, isPreview: true, previewType: "low20")
-                                    .applyTheme(mediaKeyManager.overlayTheme)
+                                if overlaySizeMode != .big {
+                                    BatteryOverlayView(isWarningMode: true, isPreview: true, previewType: "low20")
+                                        .applyTheme(mediaKeyManager.overlayTheme)
+                                }
                             }
                             .scaleEffect(0.85)
                         }

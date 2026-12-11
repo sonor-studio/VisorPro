@@ -1,6 +1,104 @@
 import SwiftUI
 import AppKit
 
+struct ChangelogV2_1_1View: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("VisorPro 2.1.1")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundColor(.primary)
+
+            Text("Adds a larger overlay size option, improves audio device handling, and refines overlay content and presentation.")
+                .font(.system(size: 14))
+                .foregroundColor(.secondary)
+                .padding(.bottom, 8)
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 24), GridItem(.flexible(), spacing: 24)], spacing: 32) {
+                ChangelogCard(
+                    icon: "arrow.up.left.and.arrow.down.right",
+                    title: "Big Overlay Size",
+                    description: "Choose Big in Design Studio to give supported overlays more room for their content.",
+                    preview: HStack(spacing: 8) {
+                        ForEach(OverlaySizeMode.allCases) { mode in
+                            VStack(spacing: 6) {
+                                Image(systemName: mode.iconName)
+                                    .font(.system(size: 16, weight: .semibold))
+                                Text(mode.displayName)
+                                    .font(.system(size: 10, weight: .medium))
+                            }
+                            .foregroundColor(mode == .big ? .orange : .secondary)
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                )
+
+                ChangelogCard(
+                    icon: "circle.righthalf.filled",
+                    title: "High Contrast",
+                    description: "Adjust the surface contrast of Default and Liquid Glass overlays while keeping their frame colors and glass appearance.",
+                    preview: ZStack {
+                        RoundedRectangle(cornerRadius: 14)
+                            .fill(.regularMaterial)
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 14)
+                                    .strokeBorder(Color.primary.opacity(0.32), lineWidth: 1.5)
+                            }
+                            .frame(width: 174, height: 66)
+                            .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+                    }
+                )
+
+                ChangelogCard(
+                    icon: "speaker.wave.2.fill",
+                    title: "Audio Device Improvements",
+                    description: "Volume and mute now account for aggregate and multi-output devices. Optionally show virtual and aggregate devices in audio device lists.",
+                    preview: HStack(spacing: 12) {
+                        Image(systemName: "hifispeaker.2.fill")
+                            .font(.system(size: 25))
+                            .foregroundColor(.blue)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Output devices")
+                                .font(.system(size: 11, weight: .semibold))
+                            HStack(spacing: 4) {
+                                ForEach(0..<5) { index in
+                                    Capsule()
+                                        .fill(index < 4 ? Color.blue : Color.secondary.opacity(0.2))
+                                        .frame(height: 5)
+                                }
+                            }
+                        }
+                        .frame(width: 112)
+                    }
+                )
+
+                ChangelogCard(
+                    icon: "sparkles",
+                    title: "Overlay Refinements",
+                    description: "System, connectivity, battery, and other overlays now better adapt their layout and content to the selected size, with additional Wi-Fi and device details.",
+                    preview: HStack(spacing: 10) {
+                        Image(systemName: "wifi")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundColor(.teal)
+                            .frame(width: 42, height: 42)
+                            .background(Color.teal.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                        Image(systemName: "battery.100percent")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundColor(.green)
+                            .frame(width: 42, height: 42)
+                            .background(Color.green.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                        Image(systemName: "airpodspro")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundColor(.purple)
+                            .frame(width: 42, height: 42)
+                            .background(Color.purple.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                )
+            }
+        }
+    }
+}
+
 struct ChangelogV2_1_0View: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

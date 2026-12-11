@@ -4,6 +4,7 @@ import EventKit
 struct DateOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @State private var isExpanded: Bool = false
     var isPreview: Bool = false
     @AppStorage("dateFormatOption") private var dateFormatOption: String = "EEEE, d MMMM yyyy"
@@ -175,24 +176,36 @@ struct DateOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 14) {
                     Image(systemName: "calendar")
-                        .font(.system(size: 20, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 22 : 20, weight: .medium))
                         .foregroundColor(.primary)
-                        .frame(width: 24, height: 24)
+                        .frame(width: overlaySizeMode == .big ? 28 : 24, height: 24)
                     
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("New Day")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundColor(.secondary)
-                            .lineLimit(1)
+                        if overlaySizeMode == .big {
+                            let cal = Calendar.current
+                            let baseDate = isPreview ? (cal.date(from: DateComponents(year: 2026, month: 9, day: 18)) ?? Date()) : Date()
+                            let week = cal.component(.weekOfYear, from: baseDate)
+                            let day = cal.ordinality(of: .day, in: .year, for: baseDate) ?? 1
+                            Text("New Day • Week \(week), Day \(day)")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        } else {
+                            Text("New Day")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        }
                         
                         Text(formattedDate)
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .font(.system(size: overlaySizeMode == .big ? 15 : 13, weight: .bold, design: .rounded))
                             .foregroundColor(.primary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .padding(.horizontal, 23)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: overlaySizeMode == .big ? .leading : .center)
             },
             expandedContent: {
                 VStack(spacing: 8) {

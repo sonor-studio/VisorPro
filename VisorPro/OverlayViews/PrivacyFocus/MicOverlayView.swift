@@ -53,6 +53,7 @@ struct MicWaveformView: View {
 struct MicOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("micAllowExpansion") private var micAllowExpansion: Bool = true
     @AppStorage("micShowVisualizer") private var micShowVisualizer: Bool = false
     @State private var isExpanded: Bool = false
@@ -153,12 +154,13 @@ struct MicOverlayView: View {
                                 }
                             }
                         } else {
-                            Text(actionTitle)
+                            Text(overlaySizeMode == .big && actualIsActive ? "\(actionTitle) • \(Int(currentVolume))%" : actionTitle)
                                 .font(.system(size: 11, weight: .bold, design: .rounded))
                                 .foregroundColor(.secondary)
+                                .lineLimit(1)
                         }
 
-                        MarqueeText(text: isPreview ? "System Microphone" : (displayedMicName.isEmpty ? "Microphone" : displayedMicName), font: .system(size: 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
+                        MarqueeText(text: isPreview ? "System Microphone" : (displayedMicName.isEmpty ? "Microphone" : displayedMicName), font: .system(size: overlaySizeMode == .big ? 15 : 14, weight: .semibold, design: .rounded), foregroundColor: .primary)
                     }
 
                     Spacer(minLength: 8)

@@ -12,6 +12,15 @@ struct SingleOverlayContainer: View {
     @State private var appearOpacity: Double
     @State private var appearCornerRadius: CGFloat
     @AppStorage("overlayAnimationType") private var animType: String = "fluid_bounce"
+    @AppStorage("overlaySizeMode") private var storedSizeMode: String = ""
+    @AppStorage("enableMinimalMode") private var enableMinimalMode: Bool = false
+
+    private var effectiveSizeMode: OverlaySizeMode {
+        let raw: OverlaySizeMode = !storedSizeMode.isEmpty
+            ? (OverlaySizeMode(rawValue: storedSizeMode) ?? .normal)
+            : (enableMinimalMode ? .mini : .normal)
+        return OverlaySizeMode.effectiveMode(for: mediaKeyManager.effectiveOverlayStyle, mode: raw)
+    }
 
     private var targetCornerRadius: CGFloat {
         if mediaKeyManager.effectiveOverlayStyle == "system" {
@@ -146,6 +155,7 @@ struct SingleOverlayContainer: View {
 
         ZStack(alignment: isTop ? .top : (isBottom ? .bottom : .center)) {
             overlayView(for: overlay)
+                .environment(\.overlaySizeMode, effectiveSizeMode)
                 .applyTheme((isSystemStyle && isSlider) ? "dark" : mediaKeyManager.overlayTheme)
                 .swipeToDismiss(overlayId: overlay.id, isTopPosition: isTop)
                 .threeFingerClickToDismiss(overlayId: overlay.id)

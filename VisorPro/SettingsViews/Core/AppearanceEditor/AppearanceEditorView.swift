@@ -12,11 +12,21 @@ struct AppearanceEditorView: View {
     @State private var showGlowPopover = false
     @State private var showDismissPopover = false
     @State private var showBehaviorPopover = false
+    @State private var showHighContrastPopover = false
 
     // AppStorage bindings for appearance options
     @AppStorage("enableThreeFingerClickToDismiss") private var enableThreeFingerClickToDismiss = true
     @AppStorage("overlayAnimationType") private var overlayAnimationType: String = "fluid_bounce"
     @AppStorage("enableMinimalMode") private var enableMinimalMode = false
+    @AppStorage("overlaySizeMode") private var storedSizeMode: String = ""
+    @AppStorage("highContrastLevel") private var highContrastLevel: Double = 0.0
+
+    private var currentSizeMode: OverlaySizeMode {
+        if !storedSizeMode.isEmpty, let mode = OverlaySizeMode(rawValue: storedSizeMode) {
+            return mode
+        }
+        return enableMinimalMode ? .mini : .normal
+    }
 
     @State private var animationTrigger = false
     @State private var dismissTrigger = false
@@ -111,9 +121,12 @@ struct AppearanceEditorView: View {
                         forceStopTrigger: $previewForceStopTrigger
                     ) {
                         let isSystemStyle = mediaKeyManager.effectiveOverlayStyle == "system" || mediaKeyManager.overlayStyle == "system"
+                        let effectiveSizeMode = OverlaySizeMode.effectiveMode(for: mediaKeyManager.effectiveOverlayStyle, mode: currentSizeMode)
                         currentOverlayView
+                            .environment(\.overlaySizeMode, effectiveSizeMode)
                             .applyTheme((isSystemStyle && isCurrentPreviewSlider) ? "dark" : mediaKeyManager.overlayTheme)
-                            .id("\(currentPreviewOverlay.rawValue)_\(mediaKeyManager.effectiveOverlayStyle)_\(enableMinimalMode)")
+                            .animation(nil, value: highContrastLevel)
+                            .id("\(currentPreviewOverlay.rawValue)_\(mediaKeyManager.effectiveOverlayStyle)_\(currentSizeMode.rawValue)")
                     }
                     .offset(y: previewSwipeOffset)
                     .opacity(max(0.0, 1.0 - (abs(previewSwipeOffset) / 60.0)))
@@ -173,7 +186,7 @@ struct AppearanceEditorView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: mediaKeyManager.effectiveOverlayStyle == "classic" ? 250 : 164)
 
-                // Directly below preview: Mode switcher (Full / Mini) - available for Default and Liquid Glass
+                // Directly below preview: Mode switcher (Big / Normal / Mini) - available for Default and Liquid Glass
                 let supportsFullMini = mediaKeyManager.effectiveOverlayStyle == "default" || mediaKeyManager.effectiveOverlayStyle == "capsule"
                 overlayModeControl
                     .padding(.top, 14)
@@ -243,6 +256,7 @@ struct AppearanceEditorView: View {
         showGlowPopover = false
         showDismissPopover = false
         showBehaviorPopover = false
+        showHighContrastPopover = false
     }
 
     // MARK: - Theme Buttons (simple pills, no preview cards)
@@ -303,52 +317,54 @@ struct AppearanceEditorView: View {
         .buttonStyle(InteractiveGlassButtonStyle(isActive: isSelected))
     }
 
-    // MARK: - Overlay Mode Control (Full vs Mini)
+    // MARK: - Overlay Mode Control (Big / Normal / Mini)
     private var overlayModeControl: some View {
         HStack(spacing: 8) {
-            Button {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
-                    enableMinimalMode = false
+            ForEach(OverlaySizeMode.allCases) { mode in
+                Button {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
+                        storedSizeMode = mode.rawValue
+                        enableMinimalMode = (mode == .mini)
+                    }
+                    TelemetryHelper.signal("DesignStudioSizeModeChanged", parameters: [
+                        "size_mode": mode.rawValue,
+                        "style": mediaKeyManager.overlayStyle
+                    ])
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: mode.iconName)
+                            .font(.system(size: 13, weight: .semibold))
+                        Text(mode.displayName)
+                            .font(.system(size: 13, weight: .semibold))
+                    }
                 }
-                TelemetryHelper.signal("DesignStudioSizeModeChanged", parameters: [
-                    "size_mode": "full",
-                    "style": mediaKeyManager.overlayStyle
-                ])
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "rectangle.inset.filled")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text("Full")
-                        .font(.system(size: 13, weight: .semibold))
-                }
+                .buttonStyle(InteractiveGlassButtonStyle(
+                    isActive: currentSizeMode == mode,
+                    tintColor: mode == .mini ? .blue : .accentColor
+                ))
             }
-            .buttonStyle(InteractiveGlassButtonStyle(isActive: !enableMinimalMode))
-
-            Button {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
-                    enableMinimalMode = true
-                }
-                TelemetryHelper.signal("DesignStudioSizeModeChanged", parameters: [
-                    "size_mode": "mini",
-                    "style": mediaKeyManager.overlayStyle
-                ])
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "capsule.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text("Mini")
-                        .font(.system(size: 13, weight: .semibold))
-                }
-            }
-            .buttonStyle(InteractiveGlassButtonStyle(isActive: enableMinimalMode, tintColor: .blue))
         }
     }
 
     // MARK: - Bottom Controls (action buttons only)
     private var bottomControls: some View {
         HStack(alignment: .bottom) {
-            // Left: Inner Glow + Animation
+            // Left: High Contrast + Inner Glow + Animation
             VStack(alignment: .leading, spacing: 12) {
+                if mediaKeyManager.effectiveOverlayStyle == "default" || mediaKeyManager.effectiveOverlayStyle == "capsule" {
+                    FloatingActionButton(
+                        icon: "circle.righthalf.filled",
+                        label: "High Contrast",
+                        isActive: showHighContrastPopover || highContrastLevel > 0.001
+                    ) {
+                        showHighContrastPopover.toggle()
+                    }
+                    .popover(isPresented: $showHighContrastPopover, attachmentAnchor: .rect(.bounds), arrowEdge: .bottom) {
+                        AppearanceHighContrastPopover()
+                            .padding(14)
+                    }
+                }
+
                 if mediaKeyManager.overlayStyle == "default" {
                     FloatingActionButton(
                         icon: "sparkles",

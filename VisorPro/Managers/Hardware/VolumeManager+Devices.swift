@@ -113,18 +113,22 @@ extension VolumeManager {
 
         var devices: [(id: AudioDeviceID, name: String)] = []
 
+        let showVirtualDevices = UserDefaults.standard.bool(forKey: "showVirtualAudioDevices")
+
         for deviceID in deviceIDs {
-            // Filter out non-user virtual and aggregate devices using CoreAudio transport type
-            var transportAddress = AudioObjectPropertyAddress(
-                mSelector: kAudioDevicePropertyTransportType,
-                mScope: kAudioObjectPropertyScopeGlobal,
-                mElement: kAudioObjectPropertyElementMain
-            )
-            var transportType: UInt32 = 0
-            var transportSize = UInt32(MemoryLayout<UInt32>.size)
-            if AudioObjectGetPropertyData(deviceID, &transportAddress, 0, nil, &transportSize, &transportType) == noErr {
-                if transportType == kAudioDeviceTransportTypeVirtual || transportType == kAudioDeviceTransportTypeAggregate {
-                    continue
+            if !showVirtualDevices {
+                // Filter out non-user virtual and aggregate devices using CoreAudio transport type
+                var transportAddress = AudioObjectPropertyAddress(
+                    mSelector: kAudioDevicePropertyTransportType,
+                    mScope: kAudioObjectPropertyScopeGlobal,
+                    mElement: kAudioObjectPropertyElementMain
+                )
+                var transportType: UInt32 = 0
+                var transportSize = UInt32(MemoryLayout<UInt32>.size)
+                if AudioObjectGetPropertyData(deviceID, &transportAddress, 0, nil, &transportSize, &transportType) == noErr {
+                    if transportType == kAudioDeviceTransportTypeVirtual || transportType == kAudioDeviceTransportTypeAggregate {
+                        continue
+                    }
                 }
             }
 

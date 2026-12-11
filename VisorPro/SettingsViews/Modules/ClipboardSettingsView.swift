@@ -3,6 +3,7 @@ import SwiftUI
 struct ClipboardSettingsView: View {
     @AppStorage("PremiumLicenseKey") private var savedLicenseKey = ""
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("copyOverlayPosition") private var copyOverlayPosition: String = "top"
     @AppStorage("overlayPositionMode") private var overlayPositionMode: String = "custom"
             @AppStorage("copyAllowExpansion") private var copyAllowExpansion: Bool = true
@@ -58,7 +59,9 @@ struct ClipboardSettingsView: View {
                             
                                 HStack(spacing: 20) {
                                     CopyOverlayView(isPreview: true, previewAction: "copy").applyTheme(mediaKeyManager.overlayTheme)
-                                    CopyOverlayView(isPreview: true, previewAction: "paste").applyTheme(mediaKeyManager.overlayTheme)
+                                    if overlaySizeMode != .big {
+                                        CopyOverlayView(isPreview: true, previewAction: "paste").applyTheme(mediaKeyManager.overlayTheme)
+                                    }
                                 }
                                 .scaleEffect(0.85)
                             }

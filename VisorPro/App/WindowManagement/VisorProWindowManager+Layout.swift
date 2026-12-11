@@ -125,15 +125,21 @@ extension VisorProWindowManager {
         }
 
         // Non-system styles (Default, Capsule, Liquid Glass)
+        let baseWidth: CGFloat
         if overlay.type == .capsLock {
-            return 200
+            baseWidth = 200
         } else if overlay.type == .focus {
-            return 260
+            baseWidth = 260
         } else if overlay.type == .date {
-            return DateOverlayView.effectiveWidth(style: style)
+            baseWidth = DateOverlayView.effectiveWidth(style: style)
         } else {
-            return 260
+            baseWidth = 260
         }
+        let supportsBig = (overlay.type != .survey)
+        if supportsBig && OverlaySizeMode.effectiveMode(for: style) == .big {
+            return baseWidth + OverlaySizeMode.bigWidthBonus
+        }
+        return baseWidth
     }
 
     private func getSlotX(index: Int, totalSlots: Int, in size: CGSize) -> CGFloat {
@@ -141,8 +147,8 @@ extension VisorProWindowManager {
             return size.width / 2
         }
         let margin: CGFloat = 40
-        let enableMinimal = UserDefaults.standard.bool(forKey: "enableMinimalMode")
-        let averageWidth: CGFloat = enableMinimal ? 140 : 260
+        let sizeMode = OverlaySizeMode.current
+        let averageWidth: CGFloat = sizeMode == .mini ? 140 : (sizeMode == .big ? 320 : 260)
         let availableWidth = size.width - 2 * margin
         let spacing = (availableWidth - CGFloat(totalSlots) * averageWidth) / CGFloat(totalSlots - 1)
 
@@ -235,7 +241,7 @@ extension VisorProWindowManager {
             ? OverlayStyle.effectiveStyle(for: rawStyle, overlayType: .survey)
             : OverlayStyle.effectiveStyle(for: rawStyle)
         let isDefault = style == "default" || style == "capsule"
-        let enableMinimal = isDefault && UserDefaults.standard.bool(forKey: "enableMinimalMode")
+        let enableMinimal = isDefault && (OverlaySizeMode.current == .mini)
         let isMinimal = enableMinimal && !isOverlayHovered(id: overlayKey)
         let pad = VisorProWindowManager.panelPadding
         let margin = pad * 2

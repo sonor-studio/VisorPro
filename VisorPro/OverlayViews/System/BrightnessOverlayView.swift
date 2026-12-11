@@ -5,6 +5,7 @@ import Combine
 struct BrightnessOverlayView: View {
     @EnvironmentObject var mediaKeyManager: MediaKeyManager
     @EnvironmentObject var overlayState: OverlayStateRelay
+    @Environment(\.overlaySizeMode) private var overlaySizeMode
     @AppStorage("brightnessFillCenter") private var brightnessFillCenter: Bool = false
     @AppStorage("brightnessAllowInteractivity") private var brightnessAllowInteractivity: Bool = true
     @AppStorage("brightnessAllowExpansion") private var brightnessAllowExpansion: Bool = true
@@ -67,14 +68,36 @@ struct BrightnessOverlayView: View {
             baseContent: {
                 HStack(alignment: .center, spacing: 14) {
                     Image(systemName: iconName)
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: overlaySizeMode == .big ? 22 : 18, weight: .medium))
                         .foregroundColor(.primary)
-                        .frame(width: 26, height: 24)
+                        .frame(width: overlaySizeMode == .big ? 30 : 26, height: 24)
                     
-                    Text("Display")
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
-                        .foregroundColor(.primary)
-                        .lineLimit(1)
+                    if overlaySizeMode == .big {
+                        let isDarkOn = isPreview ? previewIsDarkMode : displaySettings.isDarkMode
+                        let isNightOn = isPreview ? previewIsNightShift : displaySettings.isNightShiftEnabled
+                        let isTrueOn = (isPreview || displaySettings.isTrueToneSupported) && (isPreview ? previewIsTrueTone : displaySettings.isTrueToneEnabled)
+                        let activeModes = [
+                            isDarkOn ? "Dark Mode" : nil,
+                            isNightOn ? "Night Shift" : nil,
+                            isTrueOn ? "True Tone" : nil
+                        ].compactMap { $0 }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Display")
+                                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                .foregroundColor(.primary)
+                                .lineLimit(1)
+                            MarqueeText(
+                                text: activeModes.isEmpty ? "Brightness" : activeModes.joined(separator: " • "),
+                                font: .system(size: 11.5, weight: .medium, design: .rounded),
+                                foregroundColor: .secondary
+                            )
+                        }
+                    } else {
+                        Text("Display")
+                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                    }
                     
                     Spacer(minLength: 8)
                     
